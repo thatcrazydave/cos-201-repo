@@ -61,6 +61,10 @@
     'waste of time', 'just answer', 'forget it', 'seriously'];
 
   var AFFIRM = ['yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'please do', 'go ahead', 'correct', 'thats right', 'that works', 'sounds good', 'do it', 'confirm', 'book it', 'lets do it', 'perfect', 'great'];
+  var ANYTIME = ['whenever', 'any time', 'anytime', 'soonest', 'as soon as', 'asap', 'first available',
+    'next available', 'earliest', 'you choose', 'you pick', 'whatever you have', 'what have you got',
+    'whats available', 'what is available', 'up to you', 'dont mind', 'do not mind', 'no preference', 'surprise me'];
+
   var DENY = ['no', 'nope', 'not now', 'dont', 'do not', 'nah', 'cancel that', 'never mind', 'nevermind', 'wrong', 'not right', 'change it'];
 
   var SERVICE_SYNONYMS = {
@@ -585,6 +589,19 @@
     if (!top) {
       var faq = retrieveFaq(tenant, text);
       if (faq) return answerFaq(tenant, session, faq, say, trace, actions, chips, now);
+      /* Someone just naming a service — "interim service", "brake pads" — is
+         asking to book it, even with no verb attached. */
+      var bare = matchService(tenant, text);
+      if (bare) {
+        trace.intent = 'book';
+        trace.confidence = 0.72;
+        trace.source = 'Service list';
+        trace.matched = bare.why.slice(0, 4);
+        trace.entities.service = bare.service.name;
+        session.task = 'book';
+        session.slots.service = bare.service;
+        return advanceBooking(tenant, session, say, trace, actions, chips, now, bookings);
+      }
       return missed(tenant, session, text, raw, say, trace, actions, now);
     }
 
@@ -691,11 +708,11 @@
             say.push('I have you down for ' + b0.serviceName + ' ' + when + '. I have cancelled that. ' + (tenant.policies.cancellation || ''));
             actions.push({ type: 'cancel', bookingId: b0.id });
           } else {
-            var alts = suggestSlots(tenant, bookings, addDays(now, 1), b0.minutes, null, 3, now);
             session.slots.service = { id: b0.serviceId, name: b0.serviceName, minutes: b0.minutes, price: b0.price };
             session.slots.reschedulingId = b0.id;
-            say.push('You are down for ' + b0.serviceName + ' ' + when + '. I can move you to ' + listSlots(alts, now) + '. Which suits?');
-            session.pending = 'time';
+            say.push('You are down for ' + b0.serviceName + ' ' + when + '. When would you like to move it to?');
+            session.pending = 'date';
+            session.whenAsks = 1;
           }
         }
         break;
@@ -936,6 +953,10 @@
           got = true;
         }
       }
+      // "whenever suits you" is a real answer — now we offer what is free
+      if (!got && hasAny(text, ANYTIME)) { session.slots.anyTime = true; trace.entities.when = 'no preference'; got = true; }
+      // asked twice and still nothing to go on — stop asking and offer
+      if (!got && (session.whenAsks || 0) >= 2 && !session.slots.options) { session.slots.anyTime = true; got = true; }
       // a bare yes against a list of offers means the first one
       if (!got && session.slots.options && session.slots.options.length && hasAny(text, AFFIRM)) {
         var first = session.slots.options[0];
@@ -1099,6 +1120,18 @@
       session.pending = 'service';
       say.push('Certainly. What are you booking in for? We do ' + humanList(tenant.services.map(function (x) { return x.name.toLowerCase(); })) + '.');
       chips = tenant.services.slice(0, 3).map(function (x) { return x.name; });
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    /* Nobody rings up wanting three times read at them. Ask when suits, and
+       only offer availability once they have said something about when — or
+       said they do not mind. */
+    if (!s.date && !s.time && !s.anyTime) {
+      trace.action = 'ask_when';
+      session.pending = 'date';
+      session.whenAsks = (session.whenAsks || 0) + 1;
+      say.push('When would suit you?');
+      chips = ['Tomorrow morning', DAY_FULL[addDays(now, 3).getDay()] + ' afternoon', 'Whenever you have space'];
       return finish(session, say, trace, actions, chips, now);
     }
 

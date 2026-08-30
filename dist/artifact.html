@@ -1111,6 +1111,10 @@ details.tableview[open] summary { margin-bottom: 10px; }
     'waste of time', 'just answer', 'forget it', 'seriously'];
 
   var AFFIRM = ['yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'please do', 'go ahead', 'correct', 'thats right', 'that works', 'sounds good', 'do it', 'confirm', 'book it', 'lets do it', 'perfect', 'great'];
+  var ANYTIME = ['whenever', 'any time', 'anytime', 'soonest', 'as soon as', 'asap', 'first available',
+    'next available', 'earliest', 'you choose', 'you pick', 'whatever you have', 'what have you got',
+    'whats available', 'what is available', 'up to you', 'dont mind', 'do not mind', 'no preference', 'surprise me'];
+
   var DENY = ['no', 'nope', 'not now', 'dont', 'do not', 'nah', 'cancel that', 'never mind', 'nevermind', 'wrong', 'not right', 'change it'];
 
   var SERVICE_SYNONYMS = {
@@ -1635,6 +1639,19 @@ details.tableview[open] summary { margin-bottom: 10px; }
     if (!top) {
       var faq = retrieveFaq(tenant, text);
       if (faq) return answerFaq(tenant, session, faq, say, trace, actions, chips, now);
+      /* Someone just naming a service — "interim service", "brake pads" — is
+         asking to book it, even with no verb attached. */
+      var bare = matchService(tenant, text);
+      if (bare) {
+        trace.intent = 'book';
+        trace.confidence = 0.72;
+        trace.source = 'Service list';
+        trace.matched = bare.why.slice(0, 4);
+        trace.entities.service = bare.service.name;
+        session.task = 'book';
+        session.slots.service = bare.service;
+        return advanceBooking(tenant, session, say, trace, actions, chips, now, bookings);
+      }
       return missed(tenant, session, text, raw, say, trace, actions, now);
     }
 
@@ -1741,11 +1758,11 @@ details.tableview[open] summary { margin-bottom: 10px; }
             say.push('I have you down for ' + b0.serviceName + ' ' + when + '. I have cancelled that. ' + (tenant.policies.cancellation || ''));
             actions.push({ type: 'cancel', bookingId: b0.id });
           } else {
-            var alts = suggestSlots(tenant, bookings, addDays(now, 1), b0.minutes, null, 3, now);
             session.slots.service = { id: b0.serviceId, name: b0.serviceName, minutes: b0.minutes, price: b0.price };
             session.slots.reschedulingId = b0.id;
-            say.push('You are down for ' + b0.serviceName + ' ' + when + '. I can move you to ' + listSlots(alts, now) + '. Which suits?');
-            session.pending = 'time';
+            say.push('You are down for ' + b0.serviceName + ' ' + when + '. When would you like to move it to?');
+            session.pending = 'date';
+            session.whenAsks = 1;
           }
         }
         break;
@@ -1986,6 +2003,10 @@ details.tableview[open] summary { margin-bottom: 10px; }
           got = true;
         }
       }
+      // "whenever suits you" is a real answer — now we offer what is free
+      if (!got && hasAny(text, ANYTIME)) { session.slots.anyTime = true; trace.entities.when = 'no preference'; got = true; }
+      // asked twice and still nothing to go on — stop asking and offer
+      if (!got && (session.whenAsks || 0) >= 2 && !session.slots.options) { session.slots.anyTime = true; got = true; }
       // a bare yes against a list of offers means the first one
       if (!got && session.slots.options && session.slots.options.length && hasAny(text, AFFIRM)) {
         var first = session.slots.options[0];
@@ -2149,6 +2170,18 @@ details.tableview[open] summary { margin-bottom: 10px; }
       session.pending = 'service';
       say.push('Certainly. What are you booking in for? We do ' + humanList(tenant.services.map(function (x) { return x.name.toLowerCase(); })) + '.');
       chips = tenant.services.slice(0, 3).map(function (x) { return x.name; });
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    /* Nobody rings up wanting three times read at them. Ask when suits, and
+       only offer availability once they have said something about when — or
+       said they do not mind. */
+    if (!s.date && !s.time && !s.anyTime) {
+      trace.action = 'ask_when';
+      session.pending = 'date';
+      session.whenAsks = (session.whenAsks || 0) + 1;
+      say.push('When would suit you?');
+      chips = ['Tomorrow morning', DAY_FULL[addDays(now, 3).getDay()] + ' afternoon', 'Whenever you have space'];
       return finish(session, say, trace, actions, chips, now);
     }
 
@@ -2651,7 +2684,7 @@ details.tableview[open] summary { margin-bottom: 10px; }
     var style = opts.style || 'warm';
     var R = Rec();
     var rec = null, recRunning = false, listening = false, closed = false;
-    var finals = '', interim = '', heardAnything = false;
+    var finals = '', interim = '', heardAnything = false, voicedMs = 0, emptyTurns = 0;
     var endpointAt = 0, endpointTimer = null, noSpeechTimer = null, maxTurnTimer = null, progressRaf = null;
     var mic = null, speaking = false, loudFor = 0, lastFrame = 0, nudged = false;
 
@@ -2728,9 +2761,11 @@ details.tableview[open] summary { margin-bottom: 10px; }
 
       if (level > floor + 0.11) {
         loudFor += dt;
-        if (loudFor > 120) {            // a real utterance, not a click
+        voicedMs += dt;
+        if (loudFor > 120) {                     // sustained, so not a click
           heardAnything = true;
-          pushEndpoint();
+          // audio alone only closes a turn once there has been real speech in it
+          if (finals || interim || voicedMs > 400) pushEndpoint();
         }
       } else {
         loudFor = 0;
@@ -2746,19 +2781,33 @@ details.tableview[open] summary { margin-bottom: 10px; }
       progressRaf = root.requestAnimationFrame(tickProgress);
     }
 
-    function closeTurn() {
+    /* explicit: the caller tapped to say they had finished, so they always get
+       an answer. Otherwise the silence timer ran down on its own. */
+    function closeTurn(explicit) {
       if (!listening || closed) return;
       var said = (finals + ' ' + interim).trim();
-      stopListening();
-      if (said) {
-        nudged = false;
-        state('thinking');
-        if (opts.onHeard) opts.onHeard(said);
-      } else if (opts.onNothingHeard) {
-        opts.onNothingHeard();          // they made a noise but no words came back
-      } else {
-        beginTurn();
+      if (!said) {
+        /* No words. If there was barely any voiced audio it was the room, not
+           the caller — say nothing and keep the floor open, because answering
+           "sorry, I did not catch that" to a passing noise is worse than
+           waiting. Only a genuine utterance that produced no text earns a
+           request to repeat. */
+        if (!explicit && voicedMs < 600 && emptyTurns < 3) {
+          emptyTurns++;
+          finals = ''; interim = ''; heardAnything = false; voicedMs = 0; loudFor = 0;
+          clearTimeout(endpointTimer);
+          endpointAt = 0;
+          return;
+        }
+        stopListening();
+        if (opts.onNothingHeard) opts.onNothingHeard();
+        else beginTurn();
+        return;
       }
+      stopListening();
+      nudged = false;
+      state('thinking');
+      if (opts.onHeard) opts.onHeard(said);
     }
 
     function stopListening() {
@@ -2774,7 +2823,7 @@ details.tableview[open] summary { margin-bottom: 10px; }
     /* hand the floor to the caller */
     function beginTurn() {
       if (closed) return;
-      finals = ''; interim = ''; heardAnything = false; loudFor = 0;
+      finals = ''; interim = ''; heardAnything = false; loudFor = 0; voicedMs = 0; emptyTurns = 0;
       if (!R) { state('waiting'); return; }
       listening = true;
       startRec();
@@ -2797,7 +2846,7 @@ details.tableview[open] summary { margin-bottom: 10px; }
     this.finishTurn = function () {
       if (!listening) return false;
       clearTimeout(endpointTimer);
-      closeTurn();
+      closeTurn(true);
       return true;
     };
 
@@ -3219,6 +3268,15 @@ details.tableview[open] summary { margin-bottom: 10px; }
         if (f > 0.02) orb.classList.add('closing'); else orb.classList.remove('closing');
       },
       onBargeIn: function () { sys('You cut in'); },
+      onError: function (e) {
+        var blocked = e === 'not-allowed' || e === 'service-not-allowed' || e === 'blocked';
+        var msg = blocked
+          ? 'The microphone is blocked here — type below, or play a sample call.'
+          : 'Speech input stopped. Type below, or play a sample call.';
+        sys(msg);
+        U.toast(msg, 'alert');
+        setState('waiting');
+      },
       onNothingHeard: function () {
         missedAudio++;
         var line = missedAudio > 1

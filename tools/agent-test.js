@@ -10,7 +10,7 @@ var SHUT = new Date(2026, 8, 1, 21, 30);   // same day, 21:30 — everyone close
 var SCRIPTS = [
   { tenant: 'meridian', name: 'Books a service across several turns',
     turns: [
-      { say: 'hi, i need to book a full service', expect: /i can do|which works/i },
+      { say: 'hi, i need to book a full service', expect: /when would suit you/i },
       { say: 'thursday morning', expect: /\d(am|pm)/i },
       { say: 'the first one', expect: /your name/i },
       { say: 'my name is Amara Obi', expect: /number/i },
@@ -85,7 +85,24 @@ var SCRIPTS = [
   { tenant: 'meridian', name: 'Quotes a price then offers the booking',
     turns: [
       { say: 'how much is a diagnostic check', expect: /95|ninety-five/i },
-      { say: 'yes go ahead', expect: /i can do|what day|free/i }
+      { say: 'yes go ahead', expect: /when would suit you/i }
+    ] },
+
+  { tenant: 'meridian', name: 'Asks when before reading out times',
+    turns: [
+      { say: 'i want to book an interim service', expect: /when would suit you/i, intent: 'book' }
+    ] },
+
+  { tenant: 'meridian', name: 'Only offers times once the caller says they do not mind',
+    turns: [
+      { say: 'can i book a full service', expect: /when would suit you/i },
+      { say: 'whenever you have space', expect: /i can do.*\d(am|pm)/i }
+    ] },
+
+  { tenant: 'meridian', name: 'A bare service name is a booking request',
+    turns: [
+      { say: 'interim service', expect: /when would suit you/i, intent: 'book' },
+      { say: 'tomorrow at 11am', expect: /your name/i }
     ] },
 
   { tenant: 'meridian', name: 'Suggests the nearest answer it does have',
@@ -116,12 +133,19 @@ var SCRIPTS = [
 
   { tenant: 'fadelab', name: 'Changes the subject mid-booking',
     turns: [
-      { say: 'i want to book a trim', expect: /i can do|which works/i },
+      { say: 'i want to book a trim', expect: /when would suit you/i },
       { say: 'actually where are you located', expect: /awolowo|ikoyi/i, intent: 'location' }
     ] },
 
   { tenant: 'brightleaf', name: 'Refuses a slot outside opening hours',
     turns: [{ say: 'can i come in saturday at 9am for a filling', expect: /closed|nearest/i }] },
+
+  { tenant: 'brightleaf', name: 'Books a cleaning when the caller names the day',
+    turns: [
+      { say: 'can i book a cleaning', expect: /when would suit you/i },
+      { say: 'thursday afternoon', expect: /\d(am|pm)/i },
+      { say: 'the first one', expect: /your name/i }
+    ] },
 
   { tenant: 'brightleaf', name: 'Takes a message when asked',
     turns: [

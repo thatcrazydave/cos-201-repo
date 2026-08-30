@@ -219,6 +219,15 @@
         if (f > 0.02) orb.classList.add('closing'); else orb.classList.remove('closing');
       },
       onBargeIn: function () { sys('You cut in'); },
+      onError: function (e) {
+        var blocked = e === 'not-allowed' || e === 'service-not-allowed' || e === 'blocked';
+        var msg = blocked
+          ? 'The microphone is blocked here — type below, or play a sample call.'
+          : 'Speech input stopped. Type below, or play a sample call.';
+        sys(msg);
+        U.toast(msg, 'alert');
+        setState('waiting');
+      },
       onNothingHeard: function () {
         missedAudio++;
         var line = missedAudio > 1

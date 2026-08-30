@@ -105,7 +105,7 @@
     var style = opts.style || 'warm';
     var R = Rec();
     var rec = null, recRunning = false, listening = false, closed = false;
-    var finals = '', interim = '', heardAnything = false;
+    var finals = '', interim = '', heardAnything = false, voicedMs = 0, emptyTurns = 0;
     var endpointAt = 0, endpointTimer = null, noSpeechTimer = null, maxTurnTimer = null, progressRaf = null;
     var mic = null, speaking = false, loudFor = 0, lastFrame = 0, nudged = false;
 
@@ -182,9 +182,11 @@
 
       if (level > floor + 0.11) {
         loudFor += dt;
-        if (loudFor > 120) {            // a real utterance, not a click
+        voicedMs += dt;
+        if (loudFor > 120) {                     // sustained, so not a click
           heardAnything = true;
-          pushEndpoint();
+          // audio alone only closes a turn once there has been real speech in it
+          if (finals || interim || voicedMs > 400) pushEndpoint();
         }
       } else {
         loudFor = 0;
@@ -200,19 +202,33 @@
       progressRaf = root.requestAnimationFrame(tickProgress);
     }
 
-    function closeTurn() {
+    /* explicit: the caller tapped to say they had finished, so they always get
+       an answer. Otherwise the silence timer ran down on its own. */
+    function closeTurn(explicit) {
       if (!listening || closed) return;
       var said = (finals + ' ' + interim).trim();
-      stopListening();
-      if (said) {
-        nudged = false;
-        state('thinking');
-        if (opts.onHeard) opts.onHeard(said);
-      } else if (opts.onNothingHeard) {
-        opts.onNothingHeard();          // they made a noise but no words came back
-      } else {
-        beginTurn();
+      if (!said) {
+        /* No words. If there was barely any voiced audio it was the room, not
+           the caller — say nothing and keep the floor open, because answering
+           "sorry, I did not catch that" to a passing noise is worse than
+           waiting. Only a genuine utterance that produced no text earns a
+           request to repeat. */
+        if (!explicit && voicedMs < 600 && emptyTurns < 3) {
+          emptyTurns++;
+          finals = ''; interim = ''; heardAnything = false; voicedMs = 0; loudFor = 0;
+          clearTimeout(endpointTimer);
+          endpointAt = 0;
+          return;
+        }
+        stopListening();
+        if (opts.onNothingHeard) opts.onNothingHeard();
+        else beginTurn();
+        return;
       }
+      stopListening();
+      nudged = false;
+      state('thinking');
+      if (opts.onHeard) opts.onHeard(said);
     }
 
     function stopListening() {
@@ -228,7 +244,7 @@
     /* hand the floor to the caller */
     function beginTurn() {
       if (closed) return;
-      finals = ''; interim = ''; heardAnything = false; loudFor = 0;
+      finals = ''; interim = ''; heardAnything = false; loudFor = 0; voicedMs = 0; emptyTurns = 0;
       if (!R) { state('waiting'); return; }
       listening = true;
       startRec();
@@ -251,7 +267,7 @@
     this.finishTurn = function () {
       if (!listening) return false;
       clearTimeout(endpointTimer);
-      closeTurn();
+      closeTurn(true);
       return true;
     };
 

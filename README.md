@@ -33,6 +33,9 @@ not do it for you, so Switchboard decides for itself:
 - recognition runs continuously and never ends a turn on its own
 - every word heard, and every frame of real speech from the microphone, pushes
   an end-of-turn timer back out — so a pause mid-sentence does not cut you off
+- audio that produced no words is only treated as a failed utterance if there
+  was enough of it to be speech; a passing noise leaves the floor open in silence
+  rather than answering "sorry, I did not catch that" to an empty room
 - when that timer runs down, a beat of silence after you were talking, the turn
   closes and the agent answers
 - silence is judged against a noise floor learned from your own room, so a noisy
@@ -104,7 +107,9 @@ call be honest about what happened:
    (`half past three`, `first thing`), services, names, numbers, licence plates
    and job references.
 6. **Slot filling** in any order, from one sentence or six, surviving a change of
-   subject mid-booking.
+   subject mid-booking. It asks *when would suit you* before reading any times
+   out — availability is offered only once the caller has said something about
+   when, said they do not mind, or asked for a slot that turns out to be taken.
 7. **Real scheduling** against opening hours *and* the existing diary, offering
    the nearest three slots that genuinely work.
 8. **Acting** — bookings, cancellations, authorisations, messages, callbacks and

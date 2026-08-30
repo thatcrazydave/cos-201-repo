@@ -237,7 +237,7 @@ function ok(name, cond, extra) {
     // stop talking, and it answers on its own
     await vp.waitForFunction(n => document.querySelectorAll('.bubble.agent .txt').length > n, before, { timeout: 6000 });
     const reply = await lastAgent();
-    ok('going quiet ends the turn and the agent answers', /can do|which works|what day/i.test(reply), reply);
+    ok('going quiet ends the turn and the agent answers', /when would suit you/i.test(reply), reply);
     ok('the whole sentence was captured, not a fragment',
       /full service/.test(await vp.$$eval('.bubble.caller .txt', ns => ns[ns.length - 1].textContent)));
 
@@ -260,6 +260,14 @@ function ok(name, cond, extra) {
     await vp.click('#orb');
     await vp.waitForFunction(n => document.querySelectorAll('.bubble.agent .txt').length > n, before3, { timeout: 6000 });
     ok('an empty turn asks for a repeat', /did not catch/i.test(await lastAgent()), await lastAgent());
+
+    // it asks when before reading out times
+    await vp.waitForFunction(() => document.querySelector('#stageState').textContent.includes('go ahead'), null, { timeout: 14000 });
+    const before5 = await agentCount();
+    await emit('the first one', false);
+    await vp.click('#orb');
+    await vp.waitForFunction(n => document.querySelectorAll('.bubble.agent .txt').length > n, before5, { timeout: 6000 });
+    ok('slots come only after the caller has said when', /is free|your name/i.test(await lastAgent()), await lastAgent());
 
     // the pause is tunable per business
     await vp.click('[data-view="studio"]');
