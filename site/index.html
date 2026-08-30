@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switchboard</title>
+<meta name="description" content="An AI front desk any business can set up in minutes — it answers, books, quotes and takes messages, and shows you exactly how it decided.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 23V12a4 4 0 0 1 8 0v3a4 4 0 0 0 8 0V4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="6" cy="26" r="3.4" fill="currentColor"/>
+        <circle cx="26" cy="26" r="3.4" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      </svg>
+      <span class="wordmark">Switchboard</span>
+    </div>
+
+    <div class="tenant-pick">
+      <label class="sr" for="tenantSelect">Business</label>
+      <select id="tenantSelect"></select>
+      <button class="btn btn-ghost btn-sm" id="addBusiness" type="button">Add a business</button>
+    </div>
+
+    <nav class="tabs" id="nav" aria-label="Sections">
+      <button class="tab" data-view="desk" aria-current="page">Front desk</button>
+      <button class="tab" data-view="studio">Studio</button>
+      <button class="tab" data-view="activity">Activity</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="view" id="view-desk"></section>
+  <section class="view" id="view-studio" hidden></section>
+  <section class="view" id="view-activity" hidden></section>
+</main>
+
+<div class="modal-root" id="modalRoot" hidden></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="js/seed.js"></script>
+<script src="js/agent.js"></script>
+<script src="js/store.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/desk.js"></script>
+<script src="js/studio.js"></script>
+<script src="js/activity.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

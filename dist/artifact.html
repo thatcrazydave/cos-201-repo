@@ -1,0 +1,3373 @@
+<title>Switchboard</title>
+<meta name="description" content="An AI front desk any business can set up in minutes — it answers, books, quotes and takes messages, and shows you exactly how it decided.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Switchboard — the old operator's board, rebuilt.
+   Teal patch-panel green, brass signal lamps, linen ground. */
+
+:root {
+  color-scheme: light;
+  --paper: #EDF1EE;
+  --surface: #FFFFFF;
+  --surface-2: #F6F9F7;
+  --surface-3: #EAEFEB;
+  --ink: #121A17;
+  --ink-2: #495650;
+  --ink-3: #7A8981;
+  --rule: #D6DED9;
+  --rule-2: #E6ECE8;
+  --brand: #0F5C4E;
+  --brand-text: #0B4539;
+  --brand-wash: #E1EDE8;
+  --signal: #B4690F;
+  --signal-wash: #F8EEDD;
+  --alert: #A2382A;
+  --alert-wash: #F7E5E1;
+  --ok: #1B7554;
+  --ok-wash: #E1EFE8;
+  --board: #10201C;
+  --board-2: #172C27;
+  --board-ink: #E4EFEA;
+  --board-ink-2: #93A9A1;
+  --shadow: 0 1px 2px rgba(16, 32, 28, .06), 0 8px 24px -12px rgba(16, 32, 28, .18);
+  --shadow-lift: 0 2px 4px rgba(16, 32, 28, .08), 0 18px 40px -16px rgba(16, 32, 28, .28);
+  --r: 10px;
+  --r-lg: 16px;
+  --display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --body: 'Hanken Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0B100F;
+    --surface: #131C19;
+    --surface-2: #18231F;
+    --surface-3: #1E2B27;
+    --ink: #E7EEEA;
+    --ink-2: #9FAEA7;
+    --ink-3: #74857D;
+    --rule: #253430;
+    --rule-2: #1D2926;
+    --brand: #4CC5A7;
+    --brand-text: #6FD6BC;
+    --brand-wash: #10322B;
+    --signal: #E4A253;
+    --signal-wash: #2C2114;
+    --alert: #FF8A75;
+    --alert-wash: #331A15;
+    --ok: #46C79C;
+    --ok-wash: #10312A;
+    --board: #131E1A;
+    --board-2: #1A2723;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -12px rgba(0, 0, 0, .6);
+    --shadow-lift: 0 2px 4px rgba(0, 0, 0, .5), 0 18px 40px -16px rgba(0, 0, 0, .7);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0B100F;
+  --surface: #131C19;
+  --surface-2: #18231F;
+  --surface-3: #1E2B27;
+  --ink: #E7EEEA;
+  --ink-2: #9FAEA7;
+  --ink-3: #74857D;
+  --rule: #253430;
+  --rule-2: #1D2926;
+  --brand: #4CC5A7;
+  --brand-text: #6FD6BC;
+  --brand-wash: #10322B;
+  --signal: #E4A253;
+  --signal-wash: #2C2114;
+  --alert: #FF8A75;
+  --alert-wash: #331A15;
+  --ok: #46C79C;
+  --ok-wash: #10312A;
+  --board: #131E1A;
+  --board-2: #1A2723;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -12px rgba(0, 0, 0, .6);
+  --shadow-lift: 0 2px 4px rgba(0, 0, 0, .5), 0 18px 40px -16px rgba(0, 0, 0, .7);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 700; letter-spacing: -.015em; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--surface); padding: 8px 14px; border-radius: var(--r); z-index: 99; box-shadow: var(--shadow); }
+.skip:focus { left: 12px; }
+
+/* ---- top bar ---------------------------------------------------------- */
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid var(--rule);
+}
+.topbar-in {
+  max-width: 1440px; margin: 0 auto; padding: 0 20px;
+  height: 58px; display: flex; align-items: center; gap: 18px;
+}
+.brand { display: flex; align-items: center; gap: 9px; color: var(--brand); flex: none; }
+.mark { width: 24px; height: 24px; }
+.wordmark {
+  font-family: var(--display); font-weight: 800; font-size: 17px;
+  letter-spacing: -.03em; color: var(--ink);
+}
+.tenant-pick { display: flex; align-items: center; gap: 8px; margin-left: 6px; min-width: 0; }
+.tenant-pick select {
+  appearance: none; background: var(--surface-2); border: 1px solid var(--rule);
+  border-radius: 999px; padding: 6px 30px 6px 13px; font-weight: 600; font-size: 13.5px;
+  max-width: 210px; text-overflow: ellipsis; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' fill='none' stroke='%237A8981' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 12px;
+}
+.tabs { margin-left: auto; display: flex; gap: 2px; background: var(--surface-2); padding: 3px; border-radius: 999px; border: 1px solid var(--rule); }
+.tab {
+  border: 0; background: transparent; padding: 6px 15px; border-radius: 999px;
+  font-weight: 600; font-size: 13.5px; color: var(--ink-2); cursor: pointer;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+
+main { max-width: 1440px; margin: 0 auto; padding: 22px 20px 72px; }
+
+/* ---- primitives -------------------------------------------------------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid var(--rule); background: var(--surface); color: var(--ink);
+  padding: 8px 15px; border-radius: var(--r); font-weight: 600; font-size: 14px;
+  cursor: pointer; transition: background .14s ease, border-color .14s ease, transform .1s ease;
+}
+.btn:hover { background: var(--surface-2); }
+.btn:active { transform: translateY(1px); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+:root[data-theme="dark"] .btn-primary, :root:not([data-theme="light"]) .btn-primary { color: #06231D; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .btn-primary { color: #fff; } }
+.btn-primary:hover { background: color-mix(in srgb, var(--brand) 88%, var(--ink)); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn-ghost:hover { background: var(--surface-2); color: var(--ink); }
+.btn-sm { padding: 5px 11px; font-size: 13px; }
+.btn-danger { color: var(--alert); border-color: color-mix(in srgb, var(--alert) 35%, var(--rule)); }
+.btn-danger:hover { background: var(--alert-wash); }
+
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.card-head { padding: 14px 18px; border-bottom: 1px solid var(--rule-2); display: flex; align-items: center; gap: 9px; }
+.card-head > svg { width: 15px; height: 15px; flex: none; color: var(--ink-3); }
+.btn > svg { width: 15px; height: 15px; flex: none; }
+.card-head h2, .card-head h3 { font-size: 15px; letter-spacing: -.01em; }
+.card-body { padding: 18px; }
+
+.eyebrow {
+  font-family: var(--mono); font-size: 10.5px; font-weight: 500;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3);
+}
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+  border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--surface-3); color: var(--ink-2); border: 1px solid transparent;
+}
+.pill-live { background: var(--ok-wash); color: var(--ok); }
+.pill-shut { background: var(--surface-3); color: var(--ink-3); }
+.pill-alert { background: var(--alert-wash); color: var(--alert); }
+.pill-signal { background: var(--signal-wash); color: var(--signal); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.pill-live .dot { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field > label, .lbl { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.field .hint { font-size: 12px; color: var(--ink-3); }
+input[type="text"], input[type="number"], input[type="time"], input[type="email"], select.ctl, textarea {
+  width: 100%; background: var(--surface-2); border: 1px solid var(--rule);
+  border-radius: var(--r); padding: 8px 11px; font-size: 14px; color: var(--ink);
+}
+textarea { resize: vertical; min-height: 68px; line-height: 1.5; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-wash); }
+
+.switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch .track { width: 34px; height: 20px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--rule); position: relative; transition: background .16s ease; flex: none; }
+.switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow); transition: transform .16s ease; }
+.switch input:checked + .track { background: var(--brand); border-color: var(--brand); }
+.switch input:checked + .track::after { transform: translateX(14px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* ---- front desk -------------------------------------------------------- */
+.desk { display: grid; grid-template-columns: 286px minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+@media (max-width: 1180px) { .desk { grid-template-columns: 260px minmax(0, 1fr); } .desk .trace-col { grid-column: 1 / -1; } }
+@media (max-width: 860px) {
+  .desk { grid-template-columns: minmax(0, 1fr); }
+  /* the call leads on a phone; its reasoning sits right under it */
+  .desk .call { order: 1; }
+  .desk .trace-col { order: 2; }
+  .desk .side { order: 3; }
+}
+
+.side { display: flex; flex-direction: column; gap: 14px; }
+
+.biz-card .card-body { padding: 16px 18px; }
+.biz-name { font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: -.02em; }
+.biz-industry { font-size: 13px; color: var(--ink-3); margin-top: 1px; }
+.biz-meta { display: flex; flex-direction: column; gap: 7px; margin-top: 13px; font-size: 13px; color: var(--ink-2); }
+.biz-meta div { display: flex; gap: 8px; align-items: flex-start; }
+.biz-meta svg { width: 14px; height: 14px; flex: none; margin-top: 2.5px; color: var(--ink-3); }
+
+.channels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.chan {
+  border: 1px solid var(--rule); background: var(--surface-2); border-radius: var(--r);
+  padding: 9px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font-size: 11.5px; font-weight: 600; color: var(--ink-2); cursor: pointer;
+}
+.chan svg { width: 16px; height: 16px; }
+.chan[aria-pressed="true"] { background: var(--brand-wash); border-color: color-mix(in srgb, var(--brand) 40%, var(--rule)); color: var(--brand-text); }
+
+.starters { display: flex; flex-direction: column; gap: 6px; }
+.starter {
+  text-align: left; border: 1px solid var(--rule); background: var(--surface-2);
+  border-radius: var(--r); padding: 9px 12px; font-size: 13px; color: var(--ink-2);
+  cursor: pointer; line-height: 1.4;
+}
+.starter:hover { background: var(--brand-wash); border-color: color-mix(in srgb, var(--brand) 35%, var(--rule)); color: var(--brand-text); }
+.starter b { color: var(--ink); font-weight: 600; display: block; font-size: 12px; margin-bottom: 1px; }
+
+/* the call itself — a device, dark in both themes */
+.call {
+  background: var(--board); border: 1px solid var(--board-2); border-radius: var(--r-lg);
+  overflow: hidden; display: flex; flex-direction: column; min-height: 560px;
+  box-shadow: var(--shadow-lift); color: var(--board-ink);
+}
+.call-head {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, .07); background: var(--board-2);
+}
+.call-who { display: flex; flex-direction: column; min-width: 0; }
+.call-who .n { font-family: var(--display); font-weight: 700; font-size: 14.5px; letter-spacing: -.01em; }
+.call-who .s { font-size: 11.5px; color: var(--board-ink-2); font-family: var(--mono); }
+.avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: linear-gradient(150deg, #1D6E5C, #0E4C40); color: #CFF3E8;
+  font-family: var(--display); font-weight: 700; font-size: 14px;
+}
+.call-timer { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--board-ink-2); font-variant-numeric: tabular-nums; }
+.lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 8px var(--signal); animation: pulse 2s ease-in-out infinite; flex: none; }
+
+.tape { flex: 1; overflow-y: auto; padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
+.bubble { max-width: 76%; display: flex; flex-direction: column; gap: 4px; }
+.bubble .who { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--board-ink-2); }
+.bubble .txt { padding: 10px 14px; border-radius: 14px; font-size: 14.5px; line-height: 1.55; }
+.bubble.agent { align-self: flex-start; }
+.bubble.agent .txt { background: #1B302A; border-top-left-radius: 4px; color: var(--board-ink); }
+.bubble.caller { align-self: flex-end; align-items: flex-end; }
+.bubble.caller .txt { background: #2F4A42; border-top-right-radius: 4px; color: #EFF8F4; }
+.bubble.sys { align-self: center; max-width: 92%; }
+.bubble.sys .txt {
+  background: transparent; border: 1px dashed rgba(255, 255, 255, .16); color: var(--board-ink-2);
+  font-family: var(--mono); font-size: 11.5px; text-align: center; padding: 6px 12px;
+}
+.bubble.enter { animation: rise .26s cubic-bezier(.2, .7, .3, 1); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.typing { display: inline-flex; gap: 4px; padding: 13px 15px; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--board-ink-2); animation: bob 1.1s infinite ease-in-out; }
+.typing i:nth-child(2) { animation-delay: .16s; }
+.typing i:nth-child(3) { animation-delay: .32s; }
+@keyframes bob { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 12px; }
+.chip {
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12);
+  color: var(--board-ink); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; cursor: pointer;
+}
+.chip:hover { background: rgba(255, 255, 255, .12); }
+
+.composer { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid rgba(255, 255, 255, .07); background: var(--board-2); align-items: flex-end; }
+.composer textarea {
+  flex: 1; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12);
+  color: var(--board-ink); border-radius: var(--r); min-height: 40px; max-height: 120px; padding: 9px 12px; font-size: 14px;
+}
+.composer textarea::placeholder { color: var(--board-ink-2); }
+.composer textarea:focus { border-color: var(--brand); box-shadow: none; }
+.icon-btn {
+  width: 40px; height: 40px; flex: none; border-radius: var(--r); border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .05); color: var(--board-ink); display: grid; place-items: center; cursor: pointer;
+}
+.icon-btn:hover { background: rgba(255, 255, 255, .12); }
+.icon-btn svg { width: 17px; height: 17px; }
+.icon-btn.on { background: var(--signal); border-color: var(--signal); color: #1A1206; }
+.icon-btn.rec { background: var(--alert); border-color: var(--alert); color: #fff; animation: pulse 1.4s infinite; }
+.send { background: var(--brand); border-color: var(--brand); color: #04231C; }
+.send:hover { background: color-mix(in srgb, var(--brand) 85%, #fff); }
+
+/* ---- trace column ------------------------------------------------------ */
+.trace-col { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 76px; }
+.trace-list { display: flex; flex-direction: column; gap: 10px; max-height: 340px; overflow-y: auto; }
+.trace-item { border: 1px solid var(--rule); border-radius: var(--r); padding: 10px 12px; background: var(--surface-2); }
+.trace-top { display: flex; align-items: center; gap: 8px; }
+.trace-intent { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--brand-text); }
+.trace-conf { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.meter { height: 3px; border-radius: 2px; background: var(--surface-3); margin-top: 7px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--brand); border-radius: 2px; transition: width .3s ease; }
+.trace-rows { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.trace-rows div { display: flex; gap: 7px; }
+.trace-rows .k { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); flex: none; width: 62px; padding-top: 2px; }
+.trace-rows .v { min-width: 0; word-break: break-word; }
+.tag { display: inline-block; font-family: var(--mono); font-size: 11px; background: var(--surface-3); border-radius: 4px; padding: 1px 6px; margin: 0 3px 3px 0; }
+
+.slotlist { display: flex; flex-direction: column; gap: 6px; }
+.slot { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--ink-3); }
+.slot .box { width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--rule); flex: none; display: grid; place-items: center; }
+.slot.done { color: var(--ink); }
+.slot.done .box { background: var(--brand); border-color: var(--brand); }
+.slot.done .box svg { width: 9px; height: 9px; color: #fff; }
+:root[data-theme="dark"] .slot.done .box svg, :root:not([data-theme="light"]) .slot.done .box svg { color: #06231D; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .slot.done .box svg { color: #fff; } }
+.slot .val { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); text-align: right; }
+
+.outcome { border-radius: var(--r); padding: 11px 13px; display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+.outcome svg { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+.outcome b { display: block; font-size: 13px; }
+.outcome span { color: var(--ink-2); }
+.out-book { background: var(--ok-wash); color: var(--ok); }
+.out-msg { background: var(--signal-wash); color: var(--signal); }
+.out-esc { background: var(--alert-wash); color: var(--alert); }
+
+/* ---- studio ------------------------------------------------------------ */
+.studio { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .studio { grid-template-columns: 1fr; } }
+.studio-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 76px; }
+@media (max-width: 900px) { .studio-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
+.snav {
+  text-align: left; border: 0; background: transparent; padding: 8px 12px; border-radius: var(--r);
+  font-size: 13.5px; font-weight: 600; color: var(--ink-2); cursor: pointer;
+}
+.snav:hover { background: var(--surface-2); color: var(--ink); }
+.snav[aria-current="true"] { background: var(--brand-wash); color: var(--brand-text); }
+.studio-panes { display: flex; flex-direction: column; gap: 18px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+@media (max-width: 700px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+.rowlist { display: flex; flex-direction: column; gap: 8px; }
+.rowitem { border: 1px solid var(--rule); border-radius: var(--r); padding: 12px; background: var(--surface-2); display: flex; flex-direction: column; gap: 10px; }
+.rowitem .top { display: flex; gap: 10px; align-items: center; }
+.rowitem .top .grow { flex: 1; }
+
+.hours-row { display: grid; grid-template-columns: 96px auto 1fr; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rule-2); }
+.hours-row:last-child { border-bottom: 0; }
+.hours-row .day { font-size: 13.5px; font-weight: 600; }
+.hours-row .times { display: flex; gap: 7px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.hours-row input[type="time"] { width: 116px; }
+.hours-row.shut .times { opacity: .4; }
+
+.tryit { background: var(--brand-wash); border-color: color-mix(in srgb, var(--brand) 30%, var(--rule)); }
+.tryit .row { display: flex; gap: 8px; }
+.tryit .row input { background: var(--surface); }
+.tryit .answer { margin-top: 12px; font-size: 14px; line-height: 1.6; }
+.tryit .answer .src { font-family: var(--mono); font-size: 11px; color: var(--ink-3); margin-top: 6px; }
+
+/* ---- activity ---------------------------------------------------------- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--shadow); }
+.kpi .n { font-family: var(--display); font-weight: 700; font-size: 27px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.kpi .l { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+.kpi .sub { font-size: 11.5px; color: var(--ink-3); margin-top: 5px; font-family: var(--mono); }
+
+.charts { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
+@media (max-width: 960px) { .charts { grid-template-columns: 1fr; } }
+
+table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.data th {
+  text-align: left; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--ink-3); font-weight: 500;
+  padding: 0 12px 8px; border-bottom: 1px solid var(--rule);
+}
+table.data td { padding: 11px 12px; border-bottom: 1px solid var(--rule-2); vertical-align: top; }
+table.data tr:last-child td { border-bottom: 0; }
+table.data .num { font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12.5px; }
+.scroll-x { overflow-x: auto; }
+.muted { color: var(--ink-3); }
+.empty { padding: 34px 18px; text-align: center; color: var(--ink-3); font-size: 13.5px; }
+
+.convo-row { cursor: pointer; }
+.convo-row:hover { background: var(--surface-2); }
+.transcript { background: var(--surface-2); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 9px; font-size: 13.5px; }
+.tline { display: flex; gap: 10px; }
+.tline .w { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); width: 52px; flex: none; padding-top: 3px; }
+.tline .t { flex: 1; }
+.tline.agent .t { color: var(--ink); }
+.tline.caller .t { color: var(--ink-2); }
+
+/* ---- modal & toasts ---------------------------------------------------- */
+[hidden] { display: none !important; }
+.modal-root { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; }
+.modal-veil { position: absolute; inset: 0; background: rgba(10, 20, 17, .45); backdrop-filter: blur(3px); }
+.modal {
+  position: relative; background: var(--surface); border-radius: var(--r-lg); width: min(560px, 100%);
+  max-height: 88vh; overflow-y: auto; box-shadow: var(--shadow-lift); border: 1px solid var(--rule);
+  animation: pop .2s cubic-bezier(.2, .8, .3, 1);
+}
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.modal-head { padding: 18px 20px 0; }
+.modal-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.modal-foot { padding: 14px 20px 18px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--rule-2); margin-top: 4px; }
+.steps { display: flex; gap: 6px; margin-top: 12px; }
+.steps i { height: 3px; flex: 1; border-radius: 2px; background: var(--surface-3); }
+.steps i.on { background: var(--brand); }
+
+.toasts { position: fixed; bottom: 18px; right: 18px; z-index: 70; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  background: var(--board); color: var(--board-ink); padding: 11px 15px; border-radius: var(--r);
+  box-shadow: var(--shadow-lift); font-size: 13.5px; display: flex; align-items: center; gap: 9px;
+  animation: rise .24s cubic-bezier(.2, .7, .3, 1);
+}
+.toast svg { width: 15px; height: 15px; color: var(--brand); flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .tape { scroll-behavior: auto; }
+}
+
+/* ---- charts ------------------------------------------------------------ */
+:root { --c1: #0F8168; --c2: #C2761A; --grid: #E6ECE8; --axis: #7A8981; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --c1: #2E9C82; --c2: #BE8035; --grid: #23302C; --axis: #74857D; }
+}
+:root[data-theme="dark"] { --c1: #2E9C82; --c2: #BE8035; --grid: #23302C; --axis: #74857D; }
+
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .axis-t { fill: var(--axis); font-family: var(--mono); font-size: 9.5px; letter-spacing: .04em; }
+.chart .band { fill: var(--brand-wash); }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .hit:hover ~ .bars .col-hl { opacity: 1; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); }
+.legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.tip {
+  position: absolute; pointer-events: none; z-index: 5; background: var(--board); color: var(--board-ink);
+  border-radius: 8px; padding: 8px 11px; font-size: 12.5px; line-height: 1.45; box-shadow: var(--shadow-lift);
+  white-space: nowrap; opacity: 0; transition: opacity .12s ease; transform: translate(-50%, -100%);
+}
+.tip.on { opacity: 1; }
+.tip b { font-family: var(--display); display: block; margin-bottom: 2px; }
+.tip .r { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.tip .r i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+details.tableview { margin-top: 14px; }
+details.tableview summary { font-size: 12.5px; color: var(--ink-2); cursor: pointer; font-weight: 600; }
+details.tableview[open] summary { margin-bottom: 10px; }
+
+/* ---- narrow screens ---------------------------------------------------- */
+@media (max-width: 760px) {
+  .topbar-in { height: auto; flex-wrap: wrap; padding: 10px 14px; gap: 10px 12px; }
+  .brand { order: 1; }
+  .tabs { order: 2; margin-left: auto; }
+  .tenant-pick { order: 3; width: 100%; margin-left: 0; }
+  .tenant-pick select { flex: 1; max-width: none; }
+  .wordmark { font-size: 16px; }
+  main { padding: 16px 14px 64px; }
+  .trace-col { position: static; }
+  .studio-nav { position: static; }
+  .call { min-height: 460px; }
+}
+@media (max-width: 420px) {
+  .tab { padding: 6px 11px; font-size: 12.5px; }
+  .tenant-pick .btn { padding: 5px 9px; }
+  .bubble { max-width: 88%; }
+}
+
+</style>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 23V12a4 4 0 0 1 8 0v3a4 4 0 0 0 8 0V4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="6" cy="26" r="3.4" fill="currentColor"/>
+        <circle cx="26" cy="26" r="3.4" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      </svg>
+      <span class="wordmark">Switchboard</span>
+    </div>
+
+    <div class="tenant-pick">
+      <label class="sr" for="tenantSelect">Business</label>
+      <select id="tenantSelect"></select>
+      <button class="btn btn-ghost btn-sm" id="addBusiness" type="button">Add a business</button>
+    </div>
+
+    <nav class="tabs" id="nav" aria-label="Sections">
+      <button class="tab" data-view="desk" aria-current="page">Front desk</button>
+      <button class="tab" data-view="studio">Studio</button>
+      <button class="tab" data-view="activity">Activity</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="view" id="view-desk"></section>
+  <section class="view" id="view-studio" hidden></section>
+  <section class="view" id="view-activity" hidden></section>
+</main>
+
+<div class="modal-root" id="modalRoot" hidden></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script>
+/* ---- seed.js ---- */
+/* seed.js — demo tenants. Every business that uses Switchboard is one of these
+   objects; the onboarding wizard produces the same shape. The agent reads
+   nothing but the tenant, so editing a tenant in Studio changes the agent live. */
+(function (root) {
+  'use strict';
+
+  var DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  var DAY_LABEL = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
+
+  function weekdays(open, close) {
+    return { mon: [open, close], tue: [open, close], wed: [open, close], thu: [open, close], fri: [open, close], sat: null, sun: null };
+  }
+
+  var TENANTS = [
+    {
+      id: 'brightleaf',
+      name: 'Brightleaf Dental',
+      industry: 'Dental practice',
+      blurb: 'Two-chair family practice. Most calls are booking, insurance and "does it hurt".',
+      currency: 'USD',
+      agent: {
+        name: 'Robin',
+        style: 'warm',
+        greeting: 'Thanks for calling Brightleaf Dental, this is Robin. How can I help you today?',
+        signoff: 'Thanks for calling Brightleaf. Take care.',
+        persona: 'Warm, unhurried, never clinical. Reassures nervous callers before answering.'
+      },
+      contact: {
+        phone: '(415) 555-0182',
+        email: 'front@brightleafdental.com',
+        address: '1140 Alder St, Suite 3, Portland',
+        parking: 'Free lot behind the building, entrance on Alder.',
+        human: 'Dana at the front desk'
+      },
+      hours: { mon: ['08:00', '17:00'], tue: ['08:00', '17:00'], wed: ['08:00', '17:00'], thu: ['08:00', '17:00'], fri: ['08:00', '14:00'], sat: null, sun: null },
+      services: [
+        { id: 'clean', name: 'Cleaning & check-up', minutes: 45, price: 129, note: 'Includes x-rays for new patients.' },
+        { id: 'filling', name: 'Filling', minutes: 60, price: 240, note: 'Composite, colour-matched.' },
+        { id: 'whitening', name: 'Whitening', minutes: 60, price: 349, note: 'In-chair, one session.' },
+        { id: 'emergency', name: 'Emergency visit', minutes: 30, price: 95, note: 'Same-day slots held until 10am.' },
+        { id: 'consult', name: 'New patient consult', minutes: 30, price: 0, note: 'Free, 30 minutes with Dr Osei.' }
+      ],
+      faqs: [
+        { q: 'Do you take insurance?', a: 'We take Delta Dental, Cigna, MetLife and Aetna, and we bill them directly. If you are with someone else we can give you an itemised receipt to claim back.', tags: ['insurance', 'delta', 'cigna', 'aetna', 'metlife', 'claim', 'cover', 'covered'] },
+        { q: 'Does a filling hurt?', a: 'You will be numbed first, so you should feel pressure but not pain. Dr Osei goes slowly and will stop any time you raise a hand.', tags: ['hurt', 'pain', 'painful', 'numb', 'anaesthetic', 'scared', 'nervous', 'afraid'] },
+        { q: 'Are you taking new patients?', a: 'Yes, we are open to new patients. The first visit is a free 30-minute consult so you can meet Dr Osei before booking any treatment.', tags: ['new patient', 'accepting', 'taking', 'register', 'sign up', 'join'] },
+        { q: 'What if I need to cancel?', a: 'Just let us know 24 hours ahead and there is no charge. Inside 24 hours there is a $40 late-cancellation fee.', tags: ['cancel', 'cancellation', 'reschedule', 'move', 'fee', 'charge'] },
+        { q: 'Do you see children?', a: 'We see children from age three. Dr Osei does the first visit as a ride-along so they can sit in the chair without anything happening.', tags: ['child', 'children', 'kid', 'kids', 'baby', 'toddler', 'family', 'age'] },
+        { q: 'Where do I park?', a: 'There is a free lot behind the building, the entrance is on Alder. Street parking on Alder is two hours, free.', tags: ['park', 'parking', 'car', 'lot', 'garage'] }
+      ],
+      policies: { payment: 'Card, cash or HSA. Payment plans over three months on anything above $500.', cancellation: '24 hours notice, or a $40 fee.' },
+      escalation: { keywords: ['complaint', 'lawyer', 'refund', 'malpractice'], note: 'Anything about a complaint or refund goes straight to Dana.' },
+      urgent: { keywords: ['bleeding', 'knocked out', 'swollen', 'swelling', 'severe', 'agony', 'abscess'], message: 'That needs to be seen today. I am holding an emergency slot for you now and flagging it to the practice.' }
+    },
+    {
+      id: 'marrow',
+      name: 'Marrow & Cole',
+      industry: 'Family law firm',
+      blurb: 'Three partners. Callers are often distressed; the desk screens, quotes and books consults.',
+      currency: 'GBP',
+      agent: {
+        name: 'Ines',
+        style: 'formal',
+        greeting: 'Good day, Marrow and Cole, Ines speaking. How may I direct your enquiry?',
+        signoff: 'Thank you for calling Marrow and Cole. Goodbye.',
+        persona: 'Composed and precise. Never gives legal advice, only process and price.'
+      },
+      contact: {
+        phone: '020 7946 0417',
+        email: 'clerk@marrowcole.co.uk',
+        address: '18 Bellham Row, London EC1',
+        parking: 'No client parking. Farringdon is a four-minute walk.',
+        human: 'Priya, the senior clerk'
+      },
+      hours: weekdays('09:00', '18:00'),
+      services: [
+        { id: 'consult', name: 'Initial consultation', minutes: 45, price: 0, note: 'Free, no obligation, in person or by phone.' },
+        { id: 'divorce', name: 'Divorce proceedings', minutes: 60, price: 1800, note: 'Fixed fee for an uncontested filing.' },
+        { id: 'custody', name: 'Custody and access', minutes: 60, price: 260, note: 'Charged hourly.' },
+        { id: 'wills', name: 'Wills and probate', minutes: 45, price: 450, note: 'Fixed fee, single will.' },
+        { id: 'mediation', name: 'Mediation session', minutes: 90, price: 320, note: 'Per session, split between parties.' }
+      ],
+      faqs: [
+        { q: 'How much does a divorce cost?', a: 'An uncontested divorce is a fixed fee of £1,800 plus the £593 court fee. Contested matters are charged at £260 an hour and we will give you a written estimate before anything starts.', tags: ['cost', 'price', 'fee', 'divorce', 'how much', 'charge', 'expensive'] },
+        { q: 'Is the first meeting free?', a: 'Yes. The initial consultation is forty-five minutes, free, and there is no obligation to instruct us afterwards.', tags: ['free', 'first', 'initial', 'consultation', 'meeting', 'obligation'] },
+        { q: 'Do you offer legal aid?', a: 'We do not hold a legal aid contract, but we can point you to two firms nearby that do. I can send those details by text if that helps.', tags: ['legal aid', 'aid', 'funding', 'afford', 'free representation'] },
+        { q: 'How long does a divorce take?', a: 'The statutory minimum is around six months from application to final order. Where finances are contested it is usually nine to eighteen months.', tags: ['how long', 'take', 'timeline', 'months', 'duration', 'quick'] },
+        { q: 'Can you advise me on my case now?', a: 'I am the front desk, so I cannot give you legal advice. What I can do is book you in with a solicitor, and the first meeting is free.', tags: ['advice', 'advise', 'tell me', 'should i', 'my case', 'opinion'] }
+      ],
+      policies: { payment: 'Bank transfer or card. Fixed-fee work is billed half up front, half on completion.', cancellation: '48 hours notice on consultations.' },
+      escalation: { keywords: ['urgent injunction', 'court tomorrow', 'complaint', 'sra'], note: 'Injunctions and anything court-dated inside 72 hours goes to Priya immediately.' },
+      urgent: { keywords: ['injunction', 'court tomorrow', 'arrested', 'social services', 'taken my child', 'domestic'], message: 'That is time-critical, so I am putting you through to Priya, our senior clerk, rather than leaving it with me.' }
+    },
+    {
+      id: 'fadelab',
+      name: 'Fadelab',
+      industry: 'Barbershop',
+      blurb: 'Four chairs, walk-ins and bookings. High call volume, short calls, lots of "what time do you shut".',
+      currency: 'NGN',
+      agent: {
+        name: 'Tobi',
+        style: 'brisk',
+        greeting: 'Fadelab, Tobi here. What can I get you booked in for?',
+        signoff: 'Sorted. See you soon.',
+        persona: 'Fast and friendly. Gets to the booking in as few turns as possible.'
+      },
+      contact: {
+        phone: '0803 555 0119',
+        email: 'bookings@fadelab.ng',
+        address: '7 Awolowo Road, Ikoyi, Lagos',
+        parking: 'Street parking outside, and the lot next to the pharmacy after 6pm.',
+        human: 'Sam, the shop manager'
+      },
+      hours: { mon: null, tue: ['10:00', '20:00'], wed: ['10:00', '20:00'], thu: ['10:00', '20:00'], fri: ['09:00', '21:00'], sat: ['09:00', '21:00'], sun: ['12:00', '18:00'] },
+      services: [
+        { id: 'cut', name: 'Skin fade', minutes: 45, price: 8000, note: 'Our most booked cut.' },
+        { id: 'trim', name: 'Trim and line-up', minutes: 25, price: 5000, note: 'In and out.' },
+        { id: 'beard', name: 'Beard sculpt', minutes: 30, price: 4500, note: 'Hot towel included.' },
+        { id: 'combo', name: 'Cut and beard', minutes: 60, price: 11000, note: 'Saves 1,500 against booking separately.' },
+        { id: 'kids', name: 'Kids cut (under 12)', minutes: 30, price: 4000, note: 'Weekdays only.' }
+      ],
+      faqs: [
+        { q: 'Do you take walk-ins?', a: 'We do, but Friday and Saturday you will be waiting an hour or more. Booking takes thirty seconds and you walk straight to the chair.', tags: ['walk in', 'walk-in', 'without booking', 'queue', 'wait', 'waiting'] },
+        { q: 'Which barber should I ask for?', a: 'Kelechi does the sharpest skin fades, Sam is best on beards, and Tunde is quickest if you are in a rush. Any of them can do the lot.', tags: ['barber', 'who', 'which', 'ask for', 'kelechi', 'sam', 'tunde', 'best'] },
+        { q: 'Do you take card?', a: 'Card, transfer or cash. Transfer is easiest, we send the details when you arrive.', tags: ['card', 'pay', 'payment', 'cash', 'transfer', 'pos'] },
+        { q: 'What time do you close?', a: 'Nine on Friday and Saturday, eight Tuesday to Thursday, six on Sunday. Closed Mondays.', tags: ['close', 'closing', 'shut', 'open', 'opening', 'time'] },
+        { q: 'Do you cut children?', a: 'Yes, under-twelves are 4,000 and weekdays only, when the shop is quieter.', tags: ['child', 'children', 'kid', 'kids', 'son', 'boy'] }
+      ],
+      policies: { payment: 'Card, transfer or cash.', cancellation: 'Let us know two hours ahead. Three no-shows and we ask for a deposit.' },
+      escalation: { keywords: ['complaint', 'refund', 'bad cut', 'manager'], note: 'Anything about a bad cut goes to Sam, he fixes it free.' },
+      urgent: { keywords: [], message: '' }
+    }
+  ];
+
+  /* deterministic PRNG so the analytics look real and never shuffle on reload */
+  function rng(seed) {
+    var s = 0;
+    for (var i = 0; i < seed.length; i++) s = (s * 31 + seed.charCodeAt(i)) >>> 0;
+    return function () {
+      s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0;
+      return s / 4294967296;
+    };
+  }
+
+  var HISTORY_INTENTS = ['book', 'hours', 'pricing', 'faq', 'message', 'human', 'services', 'location'];
+
+  /* Fourteen days of resolved conversations, so the dashboard has a past
+     before the visitor has said anything. */
+  function history(tenant, days) {
+    var rand = rng(tenant.id);
+    var out = [];
+    var now = new Date();
+    for (var d = days; d >= 1; d--) {
+      var day = new Date(now.getTime() - d * 86400000);
+      var key = DAYS[day.getDay()];
+      var open = tenant.hours[key];
+      // people ring when it suits them, not when you are open — a closed day
+      // still takes calls, and roughly a quarter of the rest land out of hours
+      var volume = open ? 4 + Math.floor(rand() * 9) : 1 + Math.floor(rand() * 4);
+      for (var i = 0; i < volume; i++) {
+        var hour;
+        if (open && rand() < 0.74) {
+          var openH = parseInt(open[0].slice(0, 2), 10);
+          var closeH = parseInt(open[1].slice(0, 2), 10);
+          hour = openH + Math.floor(rand() * Math.max(1, closeH - openH));
+        } else {
+          hour = 7 + Math.floor(rand() * 15);
+        }
+        var when = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, Math.floor(rand() * 60));
+        var intent = HISTORY_INTENTS[Math.floor(rand() * HISTORY_INTENTS.length)];
+        var escalated = rand() < 0.09;
+        out.push({
+          id: tenant.id + '-h' + d + '-' + i,
+          startedAt: when.getTime(),
+          channel: rand() < 0.62 ? 'phone' : (rand() < 0.6 ? 'chat' : 'sms'),
+          intent: intent,
+          turns: 3 + Math.floor(rand() * 7),
+          seconds: 40 + Math.floor(rand() * 180),
+          resolved: !escalated,
+          escalated: escalated,
+          booked: intent === 'book' && rand() < 0.72,
+          seeded: true
+        });
+      }
+    }
+    return out;
+  }
+
+  /* A handful of appointments already on the book, so the diary is not empty
+     and the agent has real conflicts to schedule around. */
+  function upcoming(tenant, days) {
+    var rand = rng(tenant.id + 'diary');
+    var out = [];
+    var now = new Date();
+    for (var d = 0; d <= days; d++) {
+      var date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
+      var h = tenant.hours[DAYS[date.getDay()]];
+      if (!h) continue;
+      var openM = parseInt(h[0].slice(0, 2), 10) * 60;
+      var closeM = parseInt(h[1].slice(0, 2), 10) * 60;
+      var n = 1 + Math.floor(rand() * 3);
+      for (var i = 0; i < n; i++) {
+        var svc = tenant.services[Math.floor(rand() * tenant.services.length)];
+        var slot = openM + Math.floor(rand() * Math.max(1, (closeM - openM - svc.minutes) / 30)) * 30;
+        var at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), Math.floor(slot / 60), slot % 60);
+        if (at.getTime() < now.getTime()) continue;
+        out.push({
+          id: tenant.id + '-d' + d + '-' + i,
+          tenantId: tenant.id,
+          at: at.getTime(),
+          minutes: svc.minutes,
+          serviceId: svc.id,
+          serviceName: svc.name,
+          price: svc.price,
+          name: NAMES[Math.floor(rand() * NAMES.length)],
+          phone: '',
+          channel: rand() < 0.5 ? 'phone' : 'chat',
+          createdAt: now.getTime() - Math.floor(rand() * 6) * 86400000,
+          seeded: true
+        });
+      }
+    }
+    return out.sort(function (a, b) { return a.at - b.at; });
+  }
+
+  var NAMES = ['Amara Obi', 'Joel Whitfield', 'Priya Raman', 'Tomas Beck', 'Nneka Eze', 'Sarah Lindqvist',
+    'Marcus Bell', 'Yara Haddad', 'Daniel Okonkwo', 'Ruth Mbeki', 'Owen Carter', 'Lena Fischer',
+    'Ade Balogun', 'Grace Hollis', 'Ivan Petrov', 'Chloe Nwosu'];
+
+  root.Seed = {
+    DAYS: DAYS,
+    DAY_LABEL: DAY_LABEL,
+    tenants: TENANTS,
+    history: history,
+    upcoming: upcoming,
+    weekdays: weekdays,
+    blank: function (name, industry) {
+      return {
+        id: 'own-' + Date.now().toString(36),
+        name: name || 'My business',
+        industry: industry || 'Business',
+        blurb: 'Set up in the wizard.',
+        currency: 'USD',
+        custom: true,
+        agent: { name: 'Alex', style: 'warm', greeting: '', signoff: 'Thanks for calling. Goodbye.', persona: 'Friendly and efficient.' },
+        contact: { phone: '', email: '', address: '', parking: '', human: 'the team' },
+        hours: weekdays('09:00', '17:00'),
+        services: [],
+        faqs: [],
+        policies: { payment: '', cancellation: '' },
+        escalation: { keywords: [], note: '' },
+        urgent: { keywords: [], message: '' }
+      };
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- agent.js ---- */
+/* agent.js — the front desk itself.
+   Deterministic, tenant-driven dialogue: classify -> extract -> fill slots ->
+   act -> speak. Every turn emits a trace so the console can show its working. */
+(function (root) {
+  'use strict';
+
+  var DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  var DAY_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  var CURRENCY = { USD: '$', GBP: '£', EUR: '€', NGN: '₦', CAD: 'CA$', AUD: 'A$', ZAR: 'R', KES: 'KSh', INR: '₹' };
+
+  function money(amount, code) {
+    var sym = CURRENCY[code] || '$';
+    if (amount === 0) return 'free';
+    return sym + Number(amount).toLocaleString('en-US');
+  }
+
+  function norm(s) {
+    return ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9:'\s\/\.-]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  }
+  function words(s) { return norm(s).trim().split(' ').filter(Boolean); }
+
+  function hasAny(text, list) {
+    for (var i = 0; i < list.length; i++) if (text.indexOf(' ' + list[i]) !== -1 || text.indexOf(list[i] + ' ') !== -1) return list[i];
+    return null;
+  }
+  function countAny(text, list) {
+    var n = 0, hit = [];
+    for (var i = 0; i < list.length; i++) {
+      if (text.indexOf(list[i]) !== -1) {
+        // "how much" is far better evidence than a lone "appointment"
+        n += list[i].indexOf(' ') !== -1 ? 1.6 : 1;
+        hit.push(list[i]);
+      }
+    }
+    return { n: n, hit: hit };
+  }
+
+  /* ---- intents --------------------------------------------------------- */
+  var INTENTS = [
+    { id: 'human', weight: 3.2, kw: ['speak to a human', 'real person', 'speak to someone', 'talk to someone', 'talk to a person', 'put me through', 'transfer me', 'human', 'receptionist', 'manager', 'a person', 'somebody real'] },
+    { id: 'cancel', weight: 3.0, kw: ['cancel my', 'cancel the', 'cancel an', 'cancel appointment', 'cancel my appointment', 'i want to cancel', 'need to cancel'] },
+    { id: 'reschedule', weight: 3.0, kw: ['reschedule', 'move my appointment', 'change my appointment', 'push my appointment', 'different time', 'another day instead'] },
+    { id: 'book', weight: 2.6, kw: ['book', 'booking', 'appointment', 'schedule', 'slot', 'availability', 'available', 'fit me in', 'squeeze me in', 'come in', 'reserve', 'get in', 'see someone', 'openings', 'opening', 'make an appointment'] },
+    { id: 'pricing', weight: 2.4, kw: ['how much', 'cost', 'costs', 'price', 'prices', 'pricing', 'charge', 'charges', 'fee', 'fees', 'rate', 'rates', 'quote', 'expensive', 'afford'] },
+    { id: 'hours', weight: 2.4, kw: ['what time', 'open', 'opening', 'close', 'closing', 'closed', 'hours', 'still open', 'today open', 'weekend', 'sunday', 'saturday'] },
+    { id: 'location', weight: 2.3, kw: ['where are you', 'where is', 'address', 'located', 'location', 'directions', 'how do i get', 'find you', 'park', 'parking'] },
+    { id: 'services', weight: 2.1, kw: ['what do you do', 'what do you offer', 'services', 'service list', 'treatments', 'options', 'what can you do', 'do you do'] },
+    { id: 'message', weight: 2.3, kw: ['leave a message', 'take a message', 'call me back', 'callback', 'call back', 'get back to me', 'pass on a message', 'tell them'] },
+    { id: 'greeting', weight: 1.0, kw: ['hello', 'hi ', 'hey', 'good morning', 'good afternoon', 'good evening', 'how are you'] },
+    { id: 'bye', weight: 1.6, kw: ['goodbye', 'bye', 'thats all', 'that is all', 'nothing else', 'thank you thats', 'im done', 'that will be all'] },
+    { id: 'thanks', weight: 1.0, kw: ['thanks', 'thank you', 'cheers', 'appreciate it', 'brilliant', 'perfect'] }
+  ];
+
+  var AFFIRM = ['yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'please do', 'go ahead', 'correct', 'thats right', 'that works', 'sounds good', 'do it', 'confirm', 'book it', 'lets do it', 'perfect', 'great'];
+  var DENY = ['no', 'nope', 'not now', 'dont', 'do not', 'nah', 'cancel that', 'never mind', 'nevermind', 'wrong', 'not right', 'change it'];
+
+  var SERVICE_SYNONYMS = {
+    clean: ['clean', 'cleaning', 'checkup', 'check up', 'check-up', 'hygiene', 'scale', 'polish', 'teeth cleaned'],
+    filling: ['filling', 'fillings', 'cavity', 'cavities', 'hole', 'decay', 'tooth ache', 'toothache'],
+    whitening: ['whitening', 'whiten', 'white', 'bleach', 'brighter'],
+    emergency: ['emergency', 'urgent', 'today', 'asap', 'right away', 'pain'],
+    consult: ['consult', 'consultation', 'first visit', 'new patient', 'initial', 'meet', 'chat first'],
+    divorce: ['divorce', 'separation', 'separate', 'split up', 'dissolution'],
+    custody: ['custody', 'access', 'children arrangement', 'child arrangement', 'contact order', 'my kids', 'my children'],
+    wills: ['will', 'wills', 'probate', 'estate', 'inheritance', 'testament'],
+    mediation: ['mediation', 'mediate', 'mediator'],
+    cut: ['fade', 'skin fade', 'haircut', 'hair cut', 'cut my hair', 'taper'],
+    trim: ['trim', 'line up', 'line-up', 'lineup', 'shape up', 'tidy up', 'quick one'],
+    beard: ['beard', 'shave', 'facial hair', 'moustache', 'goatee'],
+    combo: ['cut and beard', 'both', 'the works', 'full', 'everything'],
+    kids: ['kid', 'kids', 'child', 'children', 'my son', 'my boy', 'under 12']
+  };
+
+  function matchService(tenant, text) {
+    var best = null, bestScore = 0;
+    for (var i = 0; i < tenant.services.length; i++) {
+      var svc = tenant.services[i];
+      var score = 0, why = [];
+      var syn = SERVICE_SYNONYMS[svc.id] || [];
+      for (var j = 0; j < syn.length; j++) {
+        if (text.indexOf(syn[j]) !== -1) { score += syn[j].indexOf(' ') !== -1 ? 3 : 2; why.push(syn[j]); }
+      }
+      var nameTokens = words(svc.name).filter(function (w) { return w.length > 3 && ['and', 'with', 'the', 'under'].indexOf(w) === -1; });
+      for (var k = 0; k < nameTokens.length; k++) {
+        if (text.indexOf(nameTokens[k]) !== -1) { score += 2; why.push(nameTokens[k]); }
+      }
+      if (score > bestScore) { bestScore = score; best = { service: svc, score: score, why: why }; }
+    }
+    return bestScore >= 2 ? best : null;
+  }
+
+  /* ---- dates and times -------------------------------------------------- */
+  function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+
+  function parseDate(text, now) {
+    var today = startOfDay(now);
+    var m;
+    if (/\bday after tomorrow\b/.test(text)) return { date: addDays(today, 2), said: 'day after tomorrow' };
+    if (/\btomorrow\b|\btmrw\b/.test(text)) return { date: addDays(today, 1), said: 'tomorrow' };
+    if (/\btoday\b|\bthis afternoon\b|\bthis morning\b|\bthis evening\b|\bright now\b|\basap\b/.test(text)) return { date: today, said: 'today' };
+    if (/\btonight\b/.test(text)) return { date: today, said: 'tonight' };
+    m = text.match(/\bin (\d+) (day|days|week|weeks)\b/);
+    if (m) return { date: addDays(today, parseInt(m[1], 10) * (m[2].charAt(0) === 'w' ? 7 : 1)), said: m[0].trim() };
+    if (/\bnext week\b/.test(text)) return { date: addDays(today, 7), said: 'next week' };
+    if (/\bthis weekend\b|\bweekend\b/.test(text)) {
+      var toSat = (6 - today.getDay() + 7) % 7 || 7;
+      return { date: addDays(today, toSat), said: 'this weekend' };
+    }
+    for (var i = 0; i < 7; i++) {
+      var re = new RegExp('\\b(next )?(' + DAY_FULL[i].toLowerCase() + '|' + DAYS[i] + ')\\b');
+      var hit = text.match(re);
+      if (hit) {
+        var delta = (i - today.getDay() + 7) % 7;
+        if (delta === 0) delta = 7;
+        if (hit[1]) delta = delta <= 6 ? delta + 7 : delta;
+        return { date: addDays(today, delta), said: hit[0].trim() };
+      }
+    }
+    m = text.match(/\b(\d{1,2})(st|nd|rd|th)\b(?: of)?(?: (january|february|march|april|may|june|july|august|september|october|november|december))?/);
+    if (m) {
+      var day = parseInt(m[1], 10);
+      var month = m[3] ? MONTHS.indexOf(m[3]) : today.getMonth();
+      var cand = new Date(today.getFullYear(), month, day);
+      if (cand < today) cand = new Date(today.getFullYear() + (m[3] ? 1 : 0), month + (m[3] ? 0 : 1), day);
+      return { date: cand, said: m[0].trim() };
+    }
+    m = text.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december) (\d{1,2})\b/);
+    if (m) {
+      var c2 = new Date(today.getFullYear(), MONTHS.indexOf(m[1]), parseInt(m[2], 10));
+      if (c2 < today) c2 = new Date(today.getFullYear() + 1, MONTHS.indexOf(m[1]), parseInt(m[2], 10));
+      return { date: c2, said: m[0].trim() };
+    }
+    return null;
+  }
+
+  var NUMWORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+
+  function parseTime(text) {
+    var m = text.match(/\b(\d{1,2})[:.](\d{2})\s*(am|pm)?\b/);
+    if (m) {
+      var h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
+      if (m[3] === 'pm' && h < 12) h += 12;
+      if (m[3] === 'am' && h === 12) h = 0;
+      if (!m[3] && h < 8) h += 12;
+      return { mins: h * 60 + mi, said: m[0].trim(), vague: false };
+    }
+    m = text.match(/\b(\d{1,2})\s*(am|pm)\b/);
+    if (m) {
+      var h2 = parseInt(m[1], 10);
+      if (m[2] === 'pm' && h2 < 12) h2 += 12;
+      if (m[2] === 'am' && h2 === 12) h2 = 0;
+      return { mins: h2 * 60, said: m[0].trim(), vague: false };
+    }
+    m = text.match(/\b(half past|quarter past|quarter to)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/);
+    if (m) {
+      var base = NUMWORD[m[2]] || parseInt(m[2], 10);
+      if (base < 8) base += 12;
+      var off = m[1] === 'half past' ? 30 : (m[1] === 'quarter past' ? 15 : -15);
+      if (m[1] === 'quarter to') base += 1;
+      return { mins: base * 60 + (m[1] === 'quarter to' ? -15 : off), said: m[0].trim(), vague: false };
+    }
+    if (/\bnoon\b|\bmidday\b/.test(text)) return { mins: 12 * 60, said: 'noon', vague: false };
+    if (/\bfirst thing\b/.test(text)) return { mins: 0, said: 'first thing', vague: true, prefer: 'open' };
+    if (/\bmorning\b/.test(text)) return { mins: 10 * 60, said: 'the morning', vague: true, prefer: 'morning' };
+    if (/\bafternoon\b/.test(text)) return { mins: 14 * 60, said: 'the afternoon', vague: true, prefer: 'afternoon' };
+    if (/\bevening\b|\bafter work\b|\btonight\b/.test(text)) return { mins: 17 * 60 + 30, said: 'the evening', vague: true, prefer: 'evening' };
+    m = text.match(/\bat (\d{1,2})\b/);
+    if (m) {
+      var h3 = parseInt(m[1], 10);
+      if (h3 < 8) h3 += 12;
+      return { mins: h3 * 60, said: m[0].trim(), vague: false };
+    }
+    return null;
+  }
+
+  function fmtTime(mins) {
+    var h = Math.floor(mins / 60), m = mins % 60;
+    var ap = h >= 12 ? 'pm' : 'am';
+    var hh = h % 12; if (hh === 0) hh = 12;
+    return hh + (m ? ':' + (m < 10 ? '0' + m : m) : '') + ap;
+  }
+  function fmtDate(date, now) {
+    var t = startOfDay(now).getTime(), d = startOfDay(date).getTime();
+    if (d === t) return 'today';
+    if (d === t + 86400000) return 'tomorrow';
+    var within = (d - t) / 86400000;
+    var label = DAY_FULL[date.getDay()];
+    if (within > 0 && within < 7) return label;
+    return label + ' the ' + ordinal(date.getDate());
+  }
+  function ordinal(n) {
+    var s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+  function toMins(hhmm) { return parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(3, 5), 10); }
+
+  /* ---- availability ----------------------------------------------------- */
+  function dayHours(tenant, date) { return tenant.hours[DAYS[date.getDay()]] || null; }
+
+  function isOpenNow(tenant, now) {
+    var h = dayHours(tenant, now);
+    if (!h) return false;
+    var m = now.getHours() * 60 + now.getMinutes();
+    return m >= toMins(h[0]) && m < toMins(h[1]);
+  }
+
+  function slotFree(tenant, bookings, date, mins, minutes) {
+    var h = dayHours(tenant, date);
+    if (!h) return { ok: false, why: 'closed' };
+    if (mins < toMins(h[0])) return { ok: false, why: 'early' };
+    if (mins + minutes > toMins(h[1])) return { ok: false, why: 'late' };
+    var key = startOfDay(date).getTime();
+    for (var i = 0; i < bookings.length; i++) {
+      var b = bookings[i];
+      if (b.tenantId !== tenant.id || b.cancelled) continue;
+      if (startOfDay(new Date(b.at)).getTime() !== key) continue;
+      var bs = new Date(b.at).getHours() * 60 + new Date(b.at).getMinutes();
+      if (mins < bs + b.minutes && bs < mins + minutes) return { ok: false, why: 'taken' };
+    }
+    return { ok: true };
+  }
+
+  function suggestSlots(tenant, bookings, fromDate, minutes, prefer, limit, now) {
+    var out = [];
+    var start = startOfDay(fromDate);
+    for (var d = 0; d < 21 && out.length < (limit || 3); d++) {
+      var date = addDays(start, d);
+      var h = dayHours(tenant, date);
+      if (!h) continue;
+      var from = toMins(h[0]), to = toMins(h[1]);
+      if (startOfDay(now).getTime() === date.getTime()) {
+        var nowMins = now.getHours() * 60 + now.getMinutes() + 30;
+        from = Math.max(from, Math.ceil(nowMins / 15) * 15);
+      }
+      if (prefer === 'morning') to = Math.min(to, 12 * 60);
+      if (prefer === 'afternoon') from = Math.max(from, 12 * 60);
+      if (prefer === 'evening') from = Math.max(from, 16 * 60);
+      for (var m = from; m + minutes <= to && out.length < (limit || 3); m += 15) {
+        if (slotFree(tenant, bookings, date, m, minutes).ok) {
+          out.push({ date: date, mins: m });
+          m += Math.max(45, minutes) - 15;
+        }
+      }
+    }
+    return out;
+  }
+
+  function hoursSentence(tenant) {
+    var groups = [], last = null;
+    for (var i = 1; i <= 7; i++) {
+      var key = DAYS[i % 7];
+      var h = tenant.hours[key];
+      var sig = h ? h[0] + '-' + h[1] : 'closed';
+      if (last && last.sig === sig) last.days.push(key);
+      else { last = { sig: sig, days: [key], h: h }; groups.push(last); }
+    }
+    var parts = groups.map(function (g) {
+      var span = g.days.length === 1 ? cap(g.days[0]) : cap(g.days[0]) + ' to ' + cap(g.days[g.days.length - 1]);
+      if (!g.h) return span + ' we are closed';
+      return span + ' ' + fmtTime(toMins(g.h[0])) + ' to ' + fmtTime(toMins(g.h[1]));
+    });
+    return parts.join(', ');
+  }
+  function cap(k) { return DAY_FULL[DAYS.indexOf(k)]; }
+
+  /* ---- knowledge retrieval ---------------------------------------------- */
+  var STOP = { the: 1, a: 1, an: 1, is: 1, are: 1, do: 1, does: 1, you: 1, i: 1, my: 1, to: 1, of: 1, for: 1, and: 1, in: 1, on: 1, it: 1, can: 1, will: 1, would: 1, have: 1, has: 1, what: 1, how: 1, me: 1, we: 1, be: 1, at: 1, with: 1, your: 1, if: 1 };
+
+  function retrieveFaq(tenant, text) {
+    var toks = words(text).filter(function (w) { return !STOP[w] && w.length > 2; });
+    var best = null;
+    for (var i = 0; i < tenant.faqs.length; i++) {
+      var f = tenant.faqs[i], score = 0, why = [];
+      for (var t = 0; t < (f.tags || []).length; t++) {
+        if (text.indexOf(f.tags[t]) !== -1) { score += f.tags[t].indexOf(' ') !== -1 ? 3.5 : 2.5; why.push(f.tags[t]); }
+      }
+      var qt = words(f.q).filter(function (w) { return !STOP[w] && w.length > 2; });
+      for (var j = 0; j < toks.length; j++) {
+        if (qt.indexOf(toks[j]) !== -1 && why.indexOf(toks[j]) === -1) { score += 1.2; why.push(toks[j]); }
+      }
+      if (!best || score > best.score) best = { faq: f, score: score, why: why };
+    }
+    return best && best.score >= 2.5 ? best : null;
+  }
+
+  function classify(tenant, text) {
+    var scores = [];
+    for (var i = 0; i < INTENTS.length; i++) {
+      var it = INTENTS[i];
+      var c = countAny(text, it.kw);
+      if (c.n) scores.push({ id: it.id, score: c.n * it.weight, hits: c.hit });
+    }
+    scores.sort(function (a, b) { return b.score - a.score; });
+    return scores;
+  }
+
+  function extractPhone(text) {
+    var m = text.match(/(\+?\d[\d\s().-]{7,}\d)/);
+    return m ? m[1].replace(/\s+/g, ' ').trim() : null;
+  }
+  function extractEmail(text) {
+    var m = String(text).match(/[\w.+-]+@[\w-]+\.[\w.]+/);
+    return m ? m[0] : null;
+  }
+  function extractName(raw) {
+    var m = String(raw).match(/\b(?:my name is|name'?s|this is|it'?s|i am|i'm|call me)\s+([a-z][a-z'-]+(?:\s+[a-z][a-z'-]+)?)/i);
+    if (m) return titleCase(m[1]);
+    var cleaned = String(raw).trim().replace(/[.,!?]+$/, '');
+    if (/^[a-z][a-z'-]*(\s+[a-z][a-z'-]*)?$/i.test(cleaned) && cleaned.length <= 30) {
+      var low = cleaned.toLowerCase();
+      if (AFFIRM.indexOf(low) === -1 && DENY.indexOf(low) === -1 && !/^(yes|no|ok|sure|hi|hello|hey|thanks|maybe|today|tomorrow)$/i.test(low)) return titleCase(cleaned);
+    }
+    return null;
+  }
+  function titleCase(s) {
+    return String(s).split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }).join(' ');
+  }
+
+  /* ---- phrasing --------------------------------------------------------- */
+  var STYLE = {
+    warm: { ack: ['Of course.', 'Happily.', 'Sure thing.', 'Not a problem.'], ask: 'Could I take', ok: 'Lovely.', link: 'And' },
+    brisk: { ack: ['Yep.', 'Sure.', 'Got it.', 'No wahala.'], ask: 'What is', ok: 'Nice one.', link: 'Right' },
+    formal: { ack: ['Certainly.', 'Of course.', 'Very good.', 'Understood.'], ask: 'May I take', ok: 'Thank you.', link: 'Further' }
+  };
+  function styleOf(tenant) { return STYLE[tenant.agent.style] || STYLE.warm; }
+  function pick(list, session) {
+    session.seq = (session.seq || 0) + 1;
+    return list[session.seq % list.length];
+  }
+
+  /* ---- session ---------------------------------------------------------- */
+  function newSession(tenant, channel, now) {
+    var greeting = tenant.agent.greeting && tenant.agent.greeting.trim()
+      ? tenant.agent.greeting
+      : 'Thanks for calling ' + tenant.name + ', this is ' + tenant.agent.name + '. How can I help?';
+    var open = isOpenNow(tenant, now || new Date());
+    var lines = [greeting];
+    if (!open && channel === 'phone') {
+      lines.push('We are closed right now, but I can answer questions and book you in for when we open.');
+    }
+    return {
+      id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      tenantId: tenant.id,
+      channel: channel || 'phone',
+      startedAt: (now || new Date()).getTime(),
+      turns: [{ who: 'agent', text: lines.join(' '), at: (now || new Date()).getTime() }],
+      slots: {},
+      pending: null,
+      intent: 'greeting',
+      seq: 0,
+      outcomes: [],
+      escalated: false,
+      ended: false
+    };
+  }
+
+  /* ---- the turn --------------------------------------------------------- */
+  function respond(tenant, session, raw, ctx) {
+    var now = (ctx && ctx.now) || new Date();
+    var bookings = (ctx && ctx.bookings) || [];
+    var text = norm(raw);
+    var st = styleOf(tenant);
+    var say = [];
+    var actions = [];
+    var trace = { intent: null, confidence: 0, entities: {}, matched: [], source: null, action: null, slots: null };
+    var chips = [];
+
+    session.turns.push({ who: 'caller', text: String(raw).trim(), at: now.getTime() });
+
+    /* 1. life-safety and time-critical routing always wins */
+    var urgentHit = tenant.urgent && tenant.urgent.keywords.length ? hasAny(text, tenant.urgent.keywords) : null;
+    if (urgentHit && !session.slots.urgentHandled) {
+      session.slots.urgentHandled = true;
+      trace.intent = 'urgent';
+      trace.confidence = 0.98;
+      trace.matched = [urgentHit];
+      trace.source = 'Escalation rules';
+      trace.action = 'flag_urgent';
+      say.push(tenant.urgent.message);
+      session.escalated = true;
+      actions.push({ type: 'escalation', reason: 'Urgent: "' + urgentHit + '"', priority: 'high' });
+      if (tenant.id === 'brightleaf') {
+        session.pending = 'name';
+        say.push(st.ask + ' your name so I can put it against the slot?');
+      }
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    /* 2. a slot we are waiting on, unless the caller changed the subject */
+    var scores = classify(tenant, text);
+    var top = scores[0];
+    var override = top && ['human', 'pricing', 'hours', 'location', 'services'].indexOf(top.id) !== -1 && top.score >= 2.3;
+
+    if (session.pending && !override) {
+      var awaiting = session.pending;
+      var filled = fillSlot(tenant, session, raw, text, now, bookings, trace);
+      if (filled) {
+        trace.intent = session.task || 'book';
+        trace.confidence = 0.9;
+        trace.source = 'Slot filling · ' + awaiting;
+        trace.matched = [awaiting];
+        trace.slots = summariseSlots(session);
+        return advanceBooking(tenant, session, say, trace, actions, chips, now, bookings);
+      }
+    }
+
+    /* 3. classify */
+    if (!top) {
+      var faq = retrieveFaq(tenant, text);
+      if (faq) return answerFaq(tenant, session, faq, say, trace, actions, chips, now);
+      trace.intent = 'unknown';
+      trace.confidence = 0.2;
+      trace.source = 'Fallback';
+      trace.action = 'clarify';
+      say.push(unknownReply(tenant, session));
+      chips = defaultChips(tenant);
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    trace.intent = top.id;
+    trace.confidence = Math.min(0.97, top.score / (top.score + 1.6));
+    trace.matched = top.hits;
+
+    /* an FAQ that beats the intent keywords answers instead */
+    var faqHit = retrieveFaq(tenant, text);
+    if (faqHit && faqHit.score > top.score + 0.5 && ['book', 'human', 'cancel', 'reschedule'].indexOf(top.id) === -1) {
+      return answerFaq(tenant, session, faqHit, say, trace, actions, chips, now);
+    }
+
+    switch (top.id) {
+      case 'human': {
+        trace.source = 'Escalation rules';
+        trace.action = 'transfer';
+        session.escalated = true;
+        var who = tenant.contact.human || 'a colleague';
+        if (isOpenNow(tenant, now)) {
+          say.push('Of course, I will put you through to ' + who + ' now. One moment.');
+          actions.push({ type: 'transfer', to: who });
+        } else {
+          say.push('We are closed at the moment, so there is nobody to put you through to. I can take a message and have ' + who + ' call you first thing.');
+          session.pending = 'message';
+          actions.push({ type: 'escalation', reason: 'Asked for a human after hours', priority: 'normal' });
+        }
+        break;
+      }
+      case 'book': {
+        trace.source = 'Booking flow';
+        session.task = 'book';
+        seedSlotsFromText(tenant, session, raw, text, now, trace);
+        trace.slots = summariseSlots(session);
+        return advanceBooking(tenant, session, say, trace, actions, chips, now, bookings);
+      }
+      case 'reschedule':
+      case 'cancel': {
+        trace.source = 'Booking flow';
+        trace.action = top.id;
+        session.task = top.id;
+        var mine = bookings.filter(function (b) { return b.tenantId === tenant.id && !b.cancelled && b.at > now.getTime(); });
+        if (!mine.length) {
+          say.push('I cannot see a booking under this number. If it was made under a different name, tell me the name and I will look again.');
+          session.pending = 'name';
+        } else {
+          var b0 = mine[0];
+          var when = fmtDate(new Date(b0.at), now) + ' at ' + fmtTime(new Date(b0.at).getHours() * 60 + new Date(b0.at).getMinutes());
+          if (top.id === 'cancel') {
+            say.push('I have you down for ' + b0.serviceName + ' ' + when + '. I have cancelled that. ' + (tenant.policies.cancellation || ''));
+            actions.push({ type: 'cancel', bookingId: b0.id });
+          } else {
+            var alts = suggestSlots(tenant, bookings, addDays(now, 1), b0.minutes, null, 3, now);
+            session.slots.service = { id: b0.serviceId, name: b0.serviceName, minutes: b0.minutes, price: b0.price };
+            session.slots.reschedulingId = b0.id;
+            say.push('You are down for ' + b0.serviceName + ' ' + when + '. I can move you to ' + listSlots(alts, now) + '. Which suits?');
+            session.pending = 'time';
+          }
+        }
+        break;
+      }
+      case 'pricing': {
+        var svc = matchService(tenant, text);
+        trace.source = 'Service list';
+        trace.action = 'quote';
+        if (svc) {
+          trace.entities.service = svc.service.name;
+          trace.matched = trace.matched.concat(svc.why);
+          say.push(svc.service.name + ' is ' + money(svc.service.price, tenant.currency) + (svc.service.minutes ? ', and it takes about ' + svc.service.minutes + ' minutes' : '') + '.' + (svc.service.note ? ' ' + svc.service.note : ''));
+          say.push('Would you like me to book that in?');
+          session.slots.service = svc.service;
+          session.pending = 'confirm_book_offer';
+        } else if (tenant.services.length) {
+          say.push(priceList(tenant));
+          say.push('Which of those did you want?');
+          session.pending = 'service';
+        } else {
+          say.push('I do not have prices loaded yet. I can take your number and have someone come back to you with a quote.');
+          session.pending = 'phone';
+        }
+        chips = tenant.services.slice(0, 3).map(function (s) { return 'How much is a ' + s.name.toLowerCase() + '?'; });
+        break;
+      }
+      case 'hours': {
+        trace.source = 'Opening hours';
+        trace.action = 'answer';
+        var openNow = isOpenNow(tenant, now);
+        var todayH = dayHours(tenant, now);
+        if (/still open|open now|open right now|are you open/.test(text)) {
+          say.push(openNow
+            ? 'Yes, we are open until ' + fmtTime(toMins(todayH[1])) + ' today.'
+            : 'We are closed right now. ' + nextOpenSentence(tenant, now));
+        } else {
+          say.push(hoursSentence(tenant) + '.');
+          if (!openNow) say.push(nextOpenSentence(tenant, now));
+        }
+        chips = ['Can I book for tomorrow?', 'Where are you?'];
+        break;
+      }
+      case 'location': {
+        trace.source = 'Business profile';
+        trace.action = 'answer';
+        if (/park/.test(text) && tenant.contact.parking) {
+          say.push(tenant.contact.parking);
+        } else {
+          say.push('We are at ' + (tenant.contact.address || 'the address on our website') + '.');
+          if (tenant.contact.parking) say.push(tenant.contact.parking);
+        }
+        chips = ['What are your hours?', 'Can I book an appointment?'];
+        break;
+      }
+      case 'services': {
+        trace.source = 'Service list';
+        trace.action = 'answer';
+        say.push('We do ' + humanList(tenant.services.map(function (s) { return s.name.toLowerCase(); })) + '.');
+        say.push('Anything there you want booked in?');
+        session.pending = 'service';
+        chips = tenant.services.slice(0, 3).map(function (s) { return 'Book a ' + s.name.toLowerCase(); });
+        break;
+      }
+      case 'message': {
+        trace.source = 'Message taking';
+        trace.action = 'take_message';
+        session.task = 'message';
+        say.push('Of course. What would you like me to pass on?');
+        session.pending = 'message';
+        break;
+      }
+      case 'greeting': {
+        trace.source = 'Small talk';
+        trace.action = 'answer';
+        say.push(pick(['Hello. What can I do for you?', 'Hi there. How can I help?', 'Hello. What did you need?'], session));
+        chips = defaultChips(tenant);
+        break;
+      }
+      case 'thanks': {
+        trace.source = 'Small talk';
+        trace.action = 'answer';
+        say.push(pick(['You are very welcome.', 'Any time.', 'No trouble at all.'], session));
+        say.push('Anything else I can do?');
+        break;
+      }
+      case 'bye': {
+        trace.source = 'Small talk';
+        trace.action = 'end';
+        say.push(tenant.agent.signoff || 'Thanks for calling. Goodbye.');
+        session.ended = true;
+        break;
+      }
+      default: {
+        var f2 = retrieveFaq(tenant, text);
+        if (f2) return answerFaq(tenant, session, f2, say, trace, actions, chips, now);
+        say.push(unknownReply(tenant, session));
+      }
+    }
+
+    trace.slots = summariseSlots(session);
+    return finish(session, say, trace, actions, chips, now);
+  }
+
+  function nextOpenSentence(tenant, now) {
+    for (var d = 0; d < 8; d++) {
+      var date = addDays(now, d);
+      var h = dayHours(tenant, date);
+      if (!h) continue;
+      var mins = toMins(h[0]);
+      if (d === 0 && (now.getHours() * 60 + now.getMinutes()) >= mins) continue;
+      return 'We open again ' + fmtDate(date, now) + ' at ' + fmtTime(mins) + '.';
+    }
+    return '';
+  }
+
+  function priceList(tenant) {
+    return tenant.services.map(function (s) {
+      return s.name + ' is ' + money(s.price, tenant.currency);
+    }).join(', ') + '.';
+  }
+  function humanList(items) {
+    if (items.length <= 1) return items[0] || '';
+    return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+  }
+  function humanListOr(items) {
+    if (items.length <= 1) return items[0] || '';
+    return items.slice(0, -1).join(', ') + ' or ' + items[items.length - 1];
+  }
+  /* "Thursday at 12pm, 12:45pm or 1:30pm" rather than repeating the day. */
+  function listSlots(slots, now, omitDay) {
+    var groups = [];
+    for (var i = 0; i < slots.length; i++) {
+      var key = slots[i].date.toDateString();
+      var g = null;
+      for (var j = 0; j < groups.length; j++) if (groups[j].key === key) g = groups[j];
+      if (!g) { g = { key: key, date: slots[i].date, times: [] }; groups.push(g); }
+      g.times.push(fmtTime(slots[i].mins));
+    }
+    return humanListOr(groups.map(function (g) {
+      var t = humanListOr(g.times);
+      return omitDay ? t : fmtDate(g.date, now) + ' at ' + t;
+    }));
+  }
+  function defaultChips(tenant) {
+    var out = ['What are your opening hours?'];
+    if (tenant.services.length) out.push('Book a ' + tenant.services[0].name.toLowerCase());
+    if (tenant.faqs.length) out.push(tenant.faqs[0].q);
+    out.push('Can I speak to someone?');
+    return out;
+  }
+  function unknownReply(tenant, session) {
+    return pick([
+      'I want to make sure I get that right. Are you after a booking, a price, or something else?',
+      'I did not quite follow. I can book you in, give you prices and hours, or take a message for the team.',
+      'Sorry, say that another way for me. I can help with bookings, prices, hours or a message.'
+    ], session);
+  }
+
+  function answerFaq(tenant, session, hit, say, trace, actions, chips, now) {
+    trace.intent = 'faq';
+    trace.confidence = Math.min(0.96, hit.score / (hit.score + 1.2));
+    trace.matched = hit.why.slice(0, 4);
+    trace.source = 'Knowledge base · "' + hit.faq.q + '"';
+    trace.action = 'answer';
+    say.push(hit.faq.a);
+    chips = ['Can I book an appointment?', 'What are your hours?'];
+    trace.slots = summariseSlots(session);
+    return finish(session, say, trace, actions, chips, now);
+  }
+
+  /* ---- booking ---------------------------------------------------------- */
+  function seedSlotsFromText(tenant, session, raw, text, now, trace) {
+    var svc = matchService(tenant, text);
+    if (svc && !session.slots.service) {
+      session.slots.service = svc.service;
+      trace.entities.service = svc.service.name;
+    }
+    var d = parseDate(text, now);
+    if (d) { session.slots.date = d.date; trace.entities.date = d.said; }
+    var t = parseTime(text);
+    if (t) { session.slots.time = t; trace.entities.time = t.said; }
+    var ph = extractPhone(raw);
+    if (ph) { session.slots.phone = ph; trace.entities.phone = ph; }
+    var nm = extractName(raw);
+    if (nm && /my name is|name'?s|this is|i am|i'm|call me/i.test(raw)) { session.slots.name = nm; trace.entities.name = nm; }
+  }
+
+  function fillSlot(tenant, session, raw, text, now, bookings, trace) {
+    var p = session.pending;
+    if (p === 'service') {
+      var svc = matchService(tenant, text);
+      if (svc) { session.slots.service = svc.service; trace.entities.service = svc.service.name; session.pending = null; return true; }
+      return false;
+    }
+    if (p === 'date' || p === 'time') {
+      var got = false;
+      var d = parseDate(text, now);
+      if (d) { session.slots.date = d.date; trace.entities.date = d.said; got = true; }
+      var t = parseTime(text);
+      if (t) { session.slots.time = t; trace.entities.time = t.said; got = true; }
+      if (!got && session.slots.options) {
+        var idx = matchOption(text, session.slots.options, now);
+        if (idx >= 0) {
+          session.slots.date = session.slots.options[idx].date;
+          session.slots.time = { mins: session.slots.options[idx].mins, said: fmtTime(session.slots.options[idx].mins), vague: false };
+          trace.entities.time = fmtTime(session.slots.options[idx].mins);
+          got = true;
+        }
+      }
+      // a bare yes against a list of offers means the first one
+      if (!got && session.slots.options && session.slots.options.length && hasAny(text, AFFIRM)) {
+        var first = session.slots.options[0];
+        session.slots.date = first.date;
+        session.slots.time = { mins: first.mins, said: fmtTime(first.mins), vague: false };
+        trace.entities.time = fmtDate(first.date, now) + ' at ' + fmtTime(first.mins);
+        got = true;
+      }
+      if (got) session.pending = null;
+      return got;
+    }
+    if (p === 'name') {
+      var nm = extractName(raw);
+      if (nm) { session.slots.name = nm; trace.entities.name = nm; session.pending = null; return true; }
+      return false;
+    }
+    if (p === 'phone') {
+      var ph = extractPhone(raw) || extractEmail(raw);
+      if (ph) { session.slots.phone = ph; trace.entities.phone = ph; session.pending = null; return true; }
+      return false;
+    }
+    if (p === 'message') {
+      session.slots.message = String(raw).trim();
+      trace.entities.message = session.slots.message.slice(0, 40);
+      session.pending = null;
+      return true;
+    }
+    if (p === 'confirm' || p === 'confirm_book_offer') {
+      if (hasAny(text, AFFIRM)) { session.slots.confirmed = true; session.pending = null; return true; }
+      if (hasAny(text, DENY)) { session.slots.confirmed = false; session.pending = null; return true; }
+      return false;
+    }
+    return false;
+  }
+
+  function matchOption(text, options, now) {
+    if (/\bfirst\b|\bthe first\b|\b1\b|\bone\b/.test(text)) return 0;
+    if (/\bsecond\b|\b2\b|\btwo\b/.test(text)) return 1;
+    if (/\bthird\b|\blast\b|\b3\b|\bthree\b/.test(text)) return 2;
+    for (var i = 0; i < options.length; i++) {
+      if (text.indexOf(fmtTime(options[i].mins)) !== -1) return i;
+      if (text.indexOf(fmtDate(options[i].date, now).toLowerCase()) !== -1) return i;
+    }
+    return -1;
+  }
+
+  function summariseSlots(session) {
+    var s = session.slots;
+    return {
+      service: s.service ? s.service.name : null,
+      date: s.date ? s.date.toDateString() : null,
+      time: s.time ? fmtTime(s.time.mins) : null,
+      name: s.name || null,
+      phone: s.phone || null
+    };
+  }
+
+  function advanceBooking(tenant, session, say, trace, actions, chips, now, bookings) {
+    var s = session.slots;
+    trace.source = trace.source || 'Booking flow';
+
+    if (session.pending === 'message' || (s.message && !s.service)) {
+      if (s.message) {
+        if (!s.name) { session.pending = 'name'; say.push('I have that. And who is it from?'); }
+        else if (!s.phone) { session.pending = 'phone'; say.push('Thank you ' + firstName(s.name) + '. What is the best number to reach you on?'); }
+        else {
+          trace.action = 'message_taken';
+          actions.push({ type: 'message', from: s.name, phone: s.phone, body: s.message });
+          say.push('Got it. I have logged that from ' + s.name + ' on ' + s.phone + ', and ' + (tenant.contact.human || 'the team') + ' will see it as soon as they are in.');
+          say.push('Anything else?');
+          session.slots = {};
+        }
+        trace.slots = summariseSlots(session);
+        return finish(session, say, trace, actions, chips, now);
+      }
+      say.push('What would you like me to pass on?');
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    if (s.confirmed === false) {
+      trace.action = 'restart_booking';
+      say.push('No problem, let us change it. What day works better?');
+      s.date = null; s.time = null; s.confirmed = undefined;
+      session.pending = 'date';
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    if (!s.service) {
+      if (!tenant.services.length) {
+        say.push('I can take your details and have someone call you to arrange it. What is your name?');
+        session.pending = 'name';
+        return finish(session, say, trace, actions, chips, now);
+      }
+      trace.action = 'ask_service';
+      session.pending = 'service';
+      say.push('Certainly. What are you booking in for? We do ' + humanList(tenant.services.map(function (x) { return x.name.toLowerCase(); })) + '.');
+      chips = tenant.services.slice(0, 3).map(function (x) { return x.name; });
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    if (!s.date || !s.time || s.time.vague) {
+      var prefer = s.time && s.time.prefer;
+      var from = s.date || addDays(now, isOpenNow(tenant, now) ? 0 : 1);
+      var opts = suggestSlots(tenant, bookings, from, s.service.minutes, prefer, 3, now);
+      if (!opts.length) opts = suggestSlots(tenant, bookings, addDays(now, 1), s.service.minutes, null, 3, now);
+      s.options = opts;
+      trace.action = 'offer_slots';
+      session.pending = 'time';
+      var sameDay = !!s.date && opts.length > 0 && opts.every(function (o) { return o.date.toDateString() === s.date.toDateString(); });
+      var lead = sameDay ? 'For ' + fmtDate(s.date, now) + ' I have ' : 'I can do ';
+      if (!opts.length) {
+        say.push('I am not finding anything in the next three weeks, which is unusual. Let me take your number and have ' + (tenant.contact.human || 'the team') + ' call you.');
+        session.pending = 'phone';
+      } else {
+        say.push(lead + listSlots(opts, now, sameDay) + '. Which works for you?');
+        chips = opts.map(function (o) { return fmtDate(o.date, now) + ' at ' + fmtTime(o.mins); });
+      }
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    var check = slotFree(tenant, bookings, s.date, s.time.mins, s.service.minutes);
+    if (!check.ok) {
+      var alt = suggestSlots(tenant, bookings, s.date, s.service.minutes, null, 3, now);
+      s.options = alt;
+      trace.action = 'slot_unavailable_' + check.why;
+      var reason = check.why === 'closed' ? 'we are closed ' + fmtDate(s.date, now)
+        : check.why === 'taken' ? 'that one has just gone'
+          : 'that is outside our hours ' + fmtDate(s.date, now);
+      say.push('Ah, ' + reason + '. The nearest I have is ' + listSlots(alt, now) + '. Any good?');
+      session.pending = 'time';
+      chips = alt.map(function (o) { return fmtDate(o.date, now) + ' at ' + fmtTime(o.mins); });
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    if (!s.name) {
+      trace.action = 'ask_name';
+      session.pending = 'name';
+      say.push(fmtDate(s.date, now).replace(/^./, function (c) { return c.toUpperCase(); }) + ' at ' + fmtTime(s.time.mins) + ' is free. ' + styleOf(tenant).ask + ' your name?');
+      return finish(session, say, trace, actions, chips, now);
+    }
+    if (!s.phone) {
+      trace.action = 'ask_phone';
+      session.pending = 'phone';
+      say.push('Thank you ' + firstName(s.name) + '. And a mobile number, in case we need to reach you?');
+      return finish(session, say, trace, actions, chips, now);
+    }
+    if (!s.confirmed) {
+      trace.action = 'confirm';
+      session.pending = 'confirm';
+      say.push('So that is ' + s.service.name + ' for ' + s.name + ', ' + fmtDate(s.date, now) + ' at ' + fmtTime(s.time.mins) + ', ' + money(s.service.price, tenant.currency) + '. Shall I lock that in?');
+      chips = ['Yes, book it', 'Actually, a different time'];
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    var at = new Date(s.date.getFullYear(), s.date.getMonth(), s.date.getDate(), Math.floor(s.time.mins / 60), s.time.mins % 60);
+    var booking = {
+      id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      tenantId: tenant.id,
+      at: at.getTime(),
+      minutes: s.service.minutes,
+      serviceId: s.service.id,
+      serviceName: s.service.name,
+      price: s.service.price,
+      name: s.name,
+      phone: s.phone,
+      channel: session.channel,
+      createdAt: now.getTime()
+    };
+    trace.action = 'booking_created';
+    actions.push({ type: 'booking', booking: booking });
+    if (s.reschedulingId) actions.push({ type: 'cancel', bookingId: s.reschedulingId });
+    say.push('Done. ' + s.service.name + ', ' + fmtDate(s.date, now) + ' at ' + fmtTime(s.time.mins) + ', under ' + s.name + '.');
+    say.push(session.channel === 'sms' ? 'Confirmation sent to this number.' : 'You will get a confirmation by text.' + (tenant.policies.cancellation ? ' If you need to move it, our policy is ' + lowerFirst(tenant.policies.cancellation) : ''));
+    say.push('Anything else I can help with?');
+    session.slots = {};
+    session.pending = null;
+    trace.slots = null;
+    return finish(session, say, trace, actions, chips, now);
+  }
+
+  function firstName(n) { return String(n).split(' ')[0]; }
+  function lowerFirst(s) { return String(s).charAt(0).toLowerCase() + String(s).slice(1); }
+
+  function finish(session, say, trace, actions, chips, now) {
+    if (trace.matched && trace.matched.length) {
+      trace.matched = trace.matched.filter(function (m, i, all) { return all.indexOf(m) === i; });
+    }
+    var text = say.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    session.turns.push({ who: 'agent', text: text, at: now.getTime(), trace: trace });
+    session.intent = trace.intent || session.intent;
+    return { text: text, trace: trace, actions: actions, chips: chips || [], ended: !!session.ended };
+  }
+
+  root.Agent = {
+    newSession: newSession,
+    respond: respond,
+    money: money,
+    fmtTime: fmtTime,
+    fmtDate: fmtDate,
+    toMins: toMins,
+    hoursSentence: hoursSentence,
+    isOpenNow: isOpenNow,
+    dayHours: dayHours,
+    suggestSlots: suggestSlots,
+    parseDate: parseDate,
+    parseTime: parseTime,
+    retrieveFaq: retrieveFaq,
+    matchService: matchService,
+    classify: classify,
+    CURRENCY: CURRENCY,
+    DAY_FULL: DAY_FULL
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- store.js ---- */
+/* store.js — one state tree, persisted per browser, with a change subscription.
+   Every view reads from here; nothing else holds state. */
+(function (root) {
+  'use strict';
+  var KEY = 'switchboard.v1';
+  var listeners = [];
+  var state = null;
+
+  function fresh() {
+    var tenants = JSON.parse(JSON.stringify(root.Seed.tenants));
+    var bookings = [];
+    var conversations = [];
+    tenants.forEach(function (t) {
+      bookings = bookings.concat(root.Seed.upcoming(t, 14));
+      conversations = conversations.concat(root.Seed.history(t, 14).map(function (h) {
+        h.tenantId = t.id;
+        return h;
+      }));
+    });
+    return {
+      version: 1,
+      tenants: tenants,
+      activeId: tenants[0].id,
+      bookings: bookings,
+      conversations: conversations,
+      messages: [],
+      escalations: [],
+      settings: { voice: false, showTrace: true }
+    };
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return fresh();
+      var parsed = JSON.parse(raw);
+      if (!parsed || parsed.version !== 1 || !parsed.tenants || !parsed.tenants.length) return fresh();
+      // top up seeded diary entries that have fallen into the past
+      var now = Date.now();
+      var future = parsed.bookings.filter(function (b) { return !b.seeded || b.at > now; });
+      parsed.tenants.forEach(function (t) {
+        var has = future.some(function (b) { return b.tenantId === t.id && b.seeded; });
+        if (!has && !t.custom) future = future.concat(root.Seed.upcoming(t, 14));
+      });
+      parsed.bookings = future;
+      return parsed;
+    } catch (e) {
+      return fresh();
+    }
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode: run in memory */ }
+  }
+
+  function emit(reason) {
+    save();
+    for (var i = 0; i < listeners.length; i++) listeners[i](state, reason);
+  }
+
+  var api = {
+    init: function () { if (!state) state = load(); return state; },
+    get: function () { return state; },
+    on: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (l) { return l !== fn; }); }; },
+    tenant: function () {
+      for (var i = 0; i < state.tenants.length; i++) if (state.tenants[i].id === state.activeId) return state.tenants[i];
+      return state.tenants[0];
+    },
+    setActive: function (id) { state.activeId = id; emit('tenant'); },
+    addTenant: function (t) { state.tenants.push(t); state.activeId = t.id; emit('tenant'); },
+    removeTenant: function (id) {
+      state.tenants = state.tenants.filter(function (t) { return t.id !== id; });
+      state.bookings = state.bookings.filter(function (b) { return b.tenantId !== id; });
+      state.conversations = state.conversations.filter(function (c) { return c.tenantId !== id; });
+      if (state.activeId === id) state.activeId = state.tenants[0].id;
+      emit('tenant');
+    },
+    touch: function (reason) { emit(reason || 'update'); },
+    setSetting: function (k, v) { state.settings[k] = v; emit('settings'); },
+
+    bookings: function (id) {
+      return state.bookings.filter(function (b) { return b.tenantId === (id || state.activeId) && !b.cancelled; });
+    },
+    addBooking: function (b) { state.bookings.push(b); emit('booking'); },
+    cancelBooking: function (id) {
+      state.bookings.forEach(function (b) { if (b.id === id) b.cancelled = true; });
+      emit('booking');
+    },
+    addMessage: function (m) {
+      m.id = 'm' + Date.now().toString(36);
+      m.tenantId = state.activeId;
+      m.at = Date.now();
+      m.read = false;
+      state.messages.unshift(m);
+      emit('message');
+    },
+    addEscalation: function (e) {
+      e.id = 'e' + Date.now().toString(36);
+      e.tenantId = state.activeId;
+      e.at = Date.now();
+      state.escalations.unshift(e);
+      emit('escalation');
+    },
+    messages: function () { return state.messages.filter(function (m) { return m.tenantId === state.activeId; }); },
+    escalations: function () { return state.escalations.filter(function (e) { return e.tenantId === state.activeId; }); },
+
+    /* fold a finished live session into the record the dashboard reads */
+    archive: function (session, outcome) {
+      if (!session || session.turns.length < 2) return;
+      var callerTurns = session.turns.filter(function (t) { return t.who === 'caller'; });
+      if (!callerTurns.length) return;
+      var last = session.turns[session.turns.length - 1].at;
+      state.conversations.push({
+        id: session.id,
+        tenantId: session.tenantId,
+        startedAt: session.startedAt,
+        channel: session.channel,
+        intent: session.intent || 'unknown',
+        turns: session.turns.length,
+        seconds: Math.max(20, Math.round((last - session.startedAt) / 1000)),
+        resolved: !session.escalated,
+        escalated: !!session.escalated,
+        booked: !!(outcome && outcome.booked),
+        transcript: session.turns.map(function (t) { return { who: t.who, text: t.text, trace: t.trace || null }; }),
+        live: true
+      });
+      emit('conversation');
+    },
+    conversations: function (id) {
+      return state.conversations.filter(function (c) { return c.tenantId === (id || state.activeId); });
+    },
+
+    /* ---- derived numbers the dashboard shows ---- */
+    stats: function (now) {
+      now = now || new Date();
+      var t = api.tenant();
+      var convos = api.conversations();
+      var since = now.getTime() - 14 * 86400000;
+      var recent = convos.filter(function (c) { return c.startedAt >= since; });
+      var handled = recent.length;
+      var escalated = recent.filter(function (c) { return c.escalated; }).length;
+      var booked = recent.filter(function (c) { return c.booked; }).length;
+      var afterHours = recent.filter(function (c) {
+        var d = new Date(c.startedAt);
+        return !root.Agent.isOpenNow(t, d);
+      }).length;
+      var secs = recent.reduce(function (a, c) { return a + c.seconds; }, 0);
+      var byDay = {};
+      for (var i = 13; i >= 0; i--) {
+        var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        byDay[d.toDateString()] = { date: d, total: 0, escalated: 0 };
+      }
+      recent.forEach(function (c) {
+        var k = new Date(c.startedAt).toDateString();
+        if (byDay[k]) { byDay[k].total++; if (c.escalated) byDay[k].escalated++; }
+      });
+      var byIntent = {};
+      recent.forEach(function (c) { byIntent[c.intent] = (byIntent[c.intent] || 0) + 1; });
+      var intents = Object.keys(byIntent).map(function (k) { return { intent: k, n: byIntent[k] }; })
+        .sort(function (a, b) { return b.n - a.n; });
+      var byHour = new Array(24).fill(0);
+      recent.forEach(function (c) { byHour[new Date(c.startedAt).getHours()]++; });
+      return {
+        handled: handled,
+        escalated: escalated,
+        booked: booked,
+        afterHours: afterHours,
+        deflection: handled ? Math.round(((handled - escalated) / handled) * 100) : 0,
+        avgSeconds: handled ? Math.round(secs / handled) : 0,
+        revenue: api.bookings().filter(function (b) { return b.at >= now.getTime(); })
+          .reduce(function (a, b) { return a + (b.price || 0); }, 0),
+        days: Object.keys(byDay).map(function (k) { return byDay[k]; }),
+        intents: intents,
+        byHour: byHour
+      };
+    },
+    reset: function () { state = fresh(); emit('reset'); }
+  };
+
+  root.Store = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- voice.js ---- */
+/* voice.js — speech in and out, both optional. Everything degrades to typing. */
+(function (root) {
+  'use strict';
+  var synth = root.speechSynthesis || null;
+  var Rec = root.SpeechRecognition || root.webkitSpeechRecognition || null;
+  var voices = [];
+  var recogniser = null;
+
+  function refresh() { try { voices = synth ? synth.getVoices() : []; } catch (e) { voices = []; } }
+  if (synth) { refresh(); try { synth.onvoiceschanged = refresh; } catch (e) { /* older engines */ } }
+
+  function choose(style) {
+    if (!voices.length) refresh();
+    var en = voices.filter(function (v) { return /^en/i.test(v.lang); });
+    var pool = en.length ? en : voices;
+    var wanted = style === 'formal' ? /daniel|serena|google uk english|arthur/i
+      : style === 'brisk' ? /alex|google us english|aaron|fred/i
+        : /samantha|karen|moira|google uk english female|zira/i;
+    for (var i = 0; i < pool.length; i++) if (wanted.test(pool[i].name)) return pool[i];
+    return pool[0] || null;
+  }
+
+  var api = {
+    canSpeak: function () { return !!synth; },
+    canListen: function () { return !!Rec; },
+    speak: function (text, style, onEnd) {
+      if (!synth || !text) { if (onEnd) onEnd(); return; }
+      try {
+        synth.cancel();
+        var u = new SpeechSynthesisUtterance(String(text));
+        var v = choose(style);
+        if (v) u.voice = v;
+        u.rate = style === 'brisk' ? 1.12 : style === 'formal' ? 0.96 : 1.02;
+        u.pitch = style === 'formal' ? 0.94 : 1.02;
+        u.onend = function () { if (onEnd) onEnd(); };
+        u.onerror = function () { if (onEnd) onEnd(); };
+        synth.speak(u);
+      } catch (e) { if (onEnd) onEnd(); }
+    },
+    stop: function () { try { if (synth) synth.cancel(); } catch (e) { /* noop */ } },
+    listen: function (handlers) {
+      if (!Rec) { handlers.error && handlers.error('unsupported'); return null; }
+      try {
+        recogniser = new Rec();
+        recogniser.lang = 'en-GB';
+        recogniser.interimResults = true;
+        recogniser.continuous = false;
+        recogniser.onresult = function (ev) {
+          var interim = '', final = '';
+          for (var i = ev.resultIndex; i < ev.results.length; i++) {
+            if (ev.results[i].isFinal) final += ev.results[i][0].transcript;
+            else interim += ev.results[i][0].transcript;
+          }
+          if (final) handlers.final && handlers.final(final.trim());
+          else handlers.interim && handlers.interim(interim.trim());
+        };
+        recogniser.onerror = function (ev) { handlers.error && handlers.error(ev.error || 'error'); };
+        recogniser.onend = function () { handlers.end && handlers.end(); };
+        recogniser.start();
+        return recogniser;
+      } catch (e) {
+        handlers.error && handlers.error('blocked');
+        return null;
+      }
+    },
+    hush: function () { try { if (recogniser) recogniser.stop(); } catch (e) { /* noop */ } }
+  };
+
+  root.Voice = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- ui.js ---- */
+/* ui.js — small DOM helpers, the icon set, toasts and modals. */
+(function (root) {
+  'use strict';
+  var doc = root.document;
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function $(sel, ctx) { return (ctx || doc).querySelector(sel); }
+  function $$(sel, ctx) { return Array.prototype.slice.call((ctx || doc).querySelectorAll(sel)); }
+  function frag(html) {
+    var t = doc.createElement('template');
+    t.innerHTML = String(html).trim();
+    return t.content.firstElementChild;
+  }
+
+  var PATHS = {
+    phone: 'M4.5 3h3l1.5 4-2 1.2a12 12 0 0 0 5 5L13.2 11l4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A13 13 0 0 1 3 4.6 1.5 1.5 0 0 1 4.5 3z',
+    chat: 'M3 5.5A2.5 2.5 0 0 1 5.5 3h9A2.5 2.5 0 0 1 17 5.5v6a2.5 2.5 0 0 1-2.5 2.5H8l-4 3v-3H5.5A2.5 2.5 0 0 1 3 11.5z',
+    sms: 'M3 6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4l-4 3v-3H5a2 2 0 0 1-2-2zM6.5 9h.01M10 9h.01M13.5 9h.01',
+    mic: 'M10 3a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-5 0v-4A2.5 2.5 0 0 1 10 3zM5 9.5a5 5 0 0 0 10 0M10 14.5V17M7.5 17h5',
+    send: 'M3.5 10 17 3.5 12.5 17l-2.8-5z',
+    calendar: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 14.5zM4 8h12M7 3v3M13 3v3',
+    check: 'M4 10.5 8 14l8-8',
+    note: 'M5 3.5h7L15 7v9.5H5zM11.5 3.5V7H15',
+    alert: 'M10 3.5 17.5 16.5h-15zM10 8.5v3.5M10 14.5h.01',
+    pin: 'M10 17s5.5-5.2 5.5-9A5.5 5.5 0 0 0 4.5 8c0 3.8 5.5 9 5.5 9zM10 10.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z',
+    clock: 'M10 3.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM10 6.5V10l2.5 1.8',
+    mail: 'M3.5 5.5h13v9h-13zM3.5 6l6.5 5 6.5-5',
+    user: 'M10 10.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM4 17c.7-3 3.1-4.5 6-4.5s5.3 1.5 6 4.5',
+    plus: 'M10 4.5v11M4.5 10h11',
+    trash: 'M4.5 6h11M8 6V4.5h4V6M6 6l.7 10h6.6L14 6',
+    transfer: 'M3 7h11l-3-3M17 13H6l3 3',
+    money: 'M10 4v12M13 7.2c0-1.2-1.3-2-3-2s-3 .8-3 2 1.3 1.7 3 2.3 3 1.1 3 2.3-1.3 2-3 2-3-.8-3-2',
+    spark: 'M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6z',
+    close: 'M5 5l10 10M15 5 5 15',
+    play: 'M6 4.5 15 10l-9 5.5z',
+    board: 'M5 16V9a3 3 0 0 1 6 0v2a3 3 0 0 0 6 0V4'
+  };
+  var FILLED = { send: 1, play: 1, spark: 1 };
+
+  function icon(name, extra) {
+    var d = PATHS[name] || PATHS.spark;
+    var fill = FILLED[name] ? 'currentColor' : 'none';
+    var stroke = FILLED[name] ? 'none' : 'currentColor';
+    return '<svg class="' + esc(extra || '') + '" viewBox="0 0 20 20" aria-hidden="true" fill="' + fill + '" stroke="' + stroke +
+      '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+  }
+
+  function toast(text, iconName) {
+    var host = $('#toasts');
+    if (!host) return;
+    var t = frag('<div class="toast">' + icon(iconName || 'check') + '<span>' + esc(text) + '</span></div>');
+    host.appendChild(t);
+    setTimeout(function () {
+      t.style.transition = 'opacity .3s ease, transform .3s ease';
+      t.style.opacity = '0';
+      t.style.transform = 'translateY(6px)';
+      setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 320);
+    }, 3200);
+  }
+
+  var lastFocus = null;
+  function modal(html, onMount) {
+    var host = $('#modalRoot');
+    lastFocus = doc.activeElement;
+    host.hidden = false;
+    host.innerHTML = '<div class="modal-veil"></div><div class="modal" role="dialog" aria-modal="true">' + html + '</div>';
+    var box = $('.modal', host);
+    $('.modal-veil', host).addEventListener('click', close);
+    doc.addEventListener('keydown', onKey);
+    var first = box.querySelector('input, select, textarea, button');
+    if (first) first.focus();
+    if (onMount) onMount(box, close);
+    function onKey(e) {
+      if (e.key === 'Escape') close();
+      if (e.key === 'Tab') {
+        var f = $$('a[href], button:not([disabled]), input, select, textarea', box);
+        if (!f.length) return;
+        var i = f.indexOf(doc.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+    }
+    function close() {
+      doc.removeEventListener('keydown', onKey);
+      host.hidden = true;
+      host.innerHTML = '';
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    return close;
+  }
+
+  function relative(ts, now) {
+    var diff = ((now || Date.now()) - ts) / 1000;
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return Math.round(diff / 60) + 'm ago';
+    if (diff < 86400) return Math.round(diff / 3600) + 'h ago';
+    var d = Math.round(diff / 86400);
+    return d === 1 ? 'yesterday' : d + 'd ago';
+  }
+  function clock(ts) {
+    var d = new Date(ts);
+    return root.Agent.fmtTime(d.getHours() * 60 + d.getMinutes());
+  }
+  function dayStamp(ts) {
+    var d = new Date(ts);
+    return root.Agent.DAY_FULL[d.getDay()].slice(0, 3) + ' ' + d.getDate() + ' ' +
+      ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+  }
+  function mmss(sec) {
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' + s : s);
+  }
+  function initials(name) {
+    return String(name || '?').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+  }
+
+  root.UI = {
+    esc: esc, $: $, $$: $$, frag: frag, icon: icon, toast: toast, modal: modal,
+    relative: relative, clock: clock, dayStamp: dayStamp, mmss: mmss, initials: initials
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- desk.js ---- */
+/* desk.js — the front desk: a live call, and a running account of how the
+   agent reached every answer. */
+(function (root) {
+  'use strict';
+  var U = root.UI, S = root.Store, A = root.Agent, V = root.Voice;
+  var session = null, channel = 'phone', ticking = null, busy = false, listening = false;
+  var outcomes = [];
+  var host = null;
+
+  function tenant() { return S.tenant(); }
+
+  function statusPill() {
+    var t = tenant();
+    var open = A.isOpenNow(t, new Date());
+    return open
+      ? '<span class="pill pill-live"><i class="dot"></i>Open now</span>'
+      : '<span class="pill pill-shut"><i class="dot"></i>Closed &middot; Switchboard still answering</span>';
+  }
+
+  function starters() {
+    var t = tenant();
+    var list = [];
+    if (t.services.length) list.push({ label: 'Make a booking', say: 'Hi, can I book a ' + t.services[0].name.toLowerCase() + ' for tomorrow afternoon?' });
+    if (t.services.length > 1) list.push({ label: 'Ask a price', say: 'How much is a ' + t.services[1].name.toLowerCase() + '?' });
+    list.push({ label: 'Check the hours', say: 'Are you open right now?' });
+    if (t.faqs.length) list.push({ label: 'Ask a real question', say: t.faqs[0].q });
+    if (t.urgent && t.urgent.keywords.length) list.push({ label: 'Something urgent', say: 'I think it is ' + t.urgent.keywords[0] + ', can someone see me today?' });
+    list.push({ label: 'Ask for a human', say: 'Can I speak to a real person please?' });
+    return list;
+  }
+
+  function render(el) {
+    host = el || host;
+    var t = tenant();
+    host.innerHTML =
+      '<div class="desk">' +
+        '<div class="side">' +
+          '<div class="card biz-card"><div class="card-body">' +
+            '<div class="biz-name">' + U.esc(t.name) + '</div>' +
+            '<div class="biz-industry">' + U.esc(t.industry) + '</div>' +
+            '<div style="margin-top:11px">' + statusPill() + '</div>' +
+            '<div class="biz-meta">' +
+              (t.contact.phone ? '<div>' + U.icon('phone') + '<span>' + U.esc(t.contact.phone) + '</span></div>' : '') +
+              (t.contact.address ? '<div>' + U.icon('pin') + '<span>' + U.esc(t.contact.address) + '</span></div>' : '') +
+              '<div>' + U.icon('clock') + '<span>' + U.esc(A.hoursSentence(t)) + '</span></div>' +
+            '</div>' +
+          '</div></div>' +
+
+          '<div class="card"><div class="card-head"><h3>Reach the desk on</h3></div><div class="card-body" style="padding-top:14px">' +
+            '<div class="channels" role="group" aria-label="Channel">' +
+              chanBtn('phone', 'Phone', 'phone') + chanBtn('chat', 'Web chat', 'chat') + chanBtn('sms', 'SMS', 'sms') +
+            '</div>' +
+            '<label class="switch" style="margin-top:13px">' +
+              '<input type="checkbox" id="voiceToggle"' + (S.get().settings.voice ? ' checked' : '') + (V.canSpeak() ? '' : ' disabled') + '>' +
+              '<span class="track"></span><span>' + (V.canSpeak() ? 'Agent speaks out loud' : 'Speech not available here') + '</span>' +
+            '</label>' +
+          '</div></div>' +
+
+          '<div class="card"><div class="card-head"><h3>Try saying</h3></div><div class="card-body" style="padding-top:14px">' +
+            '<div class="starters">' +
+              starters().map(function (s) {
+                return '<button class="starter" type="button" data-say="' + U.esc(s.say) + '"><b>' + U.esc(s.label) + '</b>' + U.esc(s.say) + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div></div>' +
+        '</div>' +
+
+        '<div class="call">' +
+          '<div class="call-head">' +
+            '<div class="avatar">' + U.esc(U.initials(t.agent.name)) + '</div>' +
+            '<div class="call-who"><span class="n">' + U.esc(t.agent.name) + '</span><span class="s" id="callSub">connecting&hellip;</span></div>' +
+            '<span class="lamp" id="lamp"></span>' +
+            '<span class="call-timer" id="callTimer">0:00</span>' +
+            '<button class="btn btn-sm btn-ghost" id="newCall" type="button" style="color:var(--board-ink-2)">End &amp; start over</button>' +
+          '</div>' +
+          '<div class="tape" id="tape" role="log" aria-live="polite" aria-label="Call transcript"></div>' +
+          '<div class="chips" id="chips"></div>' +
+          '<div class="composer">' +
+            '<label class="sr" for="say">Your message</label>' +
+            '<textarea id="say" rows="1" placeholder="Say something to ' + U.esc(t.agent.name) + '&hellip;"></textarea>' +
+            (V.canListen() ? '<button class="icon-btn" id="mic" type="button" title="Speak" aria-label="Speak">' + U.icon('mic') + '</button>' : '') +
+            '<button class="icon-btn send" id="send" type="button" title="Send" aria-label="Send">' + U.icon('send') + '</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="trace-col">' +
+          '<div class="card"><div class="card-head">' + U.icon('spark') + '<h3>How it decided</h3></div>' +
+            '<div class="card-body" style="padding:14px"><div class="trace-list" id="traceList">' +
+              '<p class="muted" style="font-size:13px">Every turn is scored against this business’s own services, hours and knowledge. The working shows up here.</p>' +
+            '</div></div></div>' +
+          '<div class="card"><div class="card-head">' + U.icon('check') + '<h3>Collecting</h3></div>' +
+            '<div class="card-body" style="padding:14px"><div class="slotlist" id="slotList"></div></div></div>' +
+          '<div class="card"><div class="card-head">' + U.icon('calendar') + '<h3>What came out of it</h3></div>' +
+            '<div class="card-body" style="padding:14px;gap:8px;display:flex;flex-direction:column" id="outcomeList"></div></div>' +
+        '</div>' +
+      '</div>';
+
+    wire();
+    start(true);
+  }
+
+  function chanBtn(id, label, ic) {
+    return '<button class="chan" type="button" data-chan="' + id + '" aria-pressed="' + (channel === id) + '">' + U.icon(ic) + '<span>' + label + '</span></button>';
+  }
+
+  function wire() {
+    U.$('#send').addEventListener('click', submit);
+    var box = U.$('#say');
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
+    });
+    box.addEventListener('input', function () {
+      box.style.height = 'auto';
+      box.style.height = Math.min(120, box.scrollHeight) + 'px';
+    });
+    U.$('#newCall').addEventListener('click', function () { start(false); });
+    U.$$('.chan').forEach(function (b) {
+      b.addEventListener('click', function () {
+        channel = b.getAttribute('data-chan');
+        U.$$('.chan').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        start(false);
+      });
+    });
+    U.$$('.starter').forEach(function (b) {
+      b.addEventListener('click', function () { send(b.getAttribute('data-say')); });
+    });
+    var vt = U.$('#voiceToggle');
+    if (vt) vt.addEventListener('change', function () {
+      S.setSetting('voice', vt.checked);
+      if (!vt.checked) V.stop();
+    });
+    var mic = U.$('#mic');
+    if (mic) mic.addEventListener('click', toggleMic);
+  }
+
+  /* ---- session ---------------------------------------------------------- */
+  function start(first) {
+    if (session && !first) archive();
+    V.stop();
+    session = A.newSession(tenant(), channel, new Date());
+    outcomes = [];
+    U.$('#tape').innerHTML = '';
+    U.$('#outcomeList').innerHTML = '<p class="muted" style="font-size:13px">Bookings, messages and hand-offs land here as they happen.</p>';
+    U.$('#traceList').innerHTML = '<p class="muted" style="font-size:13px">Every turn is scored against this business’s own services, hours and knowledge. The working shows up here.</p>';
+    paintSlots();
+    var label = channel === 'phone' ? 'Call connected' : channel === 'sms' ? 'New SMS thread' : 'Web chat opened';
+    sys(label + ' · ' + U.dayStamp(Date.now()) + ' ' + U.clock(Date.now()));
+    U.$('#callSub').textContent = channel === 'phone' ? 'on the line' : channel === 'sms' ? 'over SMS' : 'in the web widget';
+    bubble('agent', session.turns[0].text);
+    speak(session.turns[0].text);
+    setChips(defaultChips());
+    clearInterval(ticking);
+    var t0 = Date.now();
+    ticking = setInterval(function () {
+      var el = U.$('#callTimer');
+      if (!el) { clearInterval(ticking); return; }
+      el.textContent = U.mmss(Math.floor((Date.now() - t0) / 1000));
+    }, 1000);
+  }
+
+  function archive() {
+    if (!session) return;
+    S.archive(session, { booked: outcomes.some(function (o) { return o.type === 'booking'; }) });
+  }
+
+  function defaultChips() {
+    var t = tenant();
+    var out = [];
+    if (t.services.length) out.push('Can I book a ' + t.services[0].name.toLowerCase() + '?');
+    out.push('What time do you close?');
+    if (t.faqs.length > 1) out.push(t.faqs[1].q);
+    return out;
+  }
+
+  /* ---- rendering the tape ------------------------------------------------ */
+  function bubble(who, text) {
+    var tape = U.$('#tape');
+    var label = who === 'agent' ? tenant().agent.name : 'You';
+    var b = U.frag('<div class="bubble ' + who + ' enter"><span class="who">' + U.esc(label) + '</span><div class="txt">' + U.esc(text) + '</div></div>');
+    tape.appendChild(b);
+    tape.scrollTop = tape.scrollHeight;
+    return b;
+  }
+  function sys(text) {
+    var tape = U.$('#tape');
+    tape.appendChild(U.frag('<div class="bubble sys"><div class="txt">' + U.esc(text) + '</div></div>'));
+    tape.scrollTop = tape.scrollHeight;
+  }
+  function typing(on) {
+    var tape = U.$('#tape');
+    var e = U.$('#typing');
+    if (on) {
+      if (e) return;
+      tape.appendChild(U.frag('<div class="bubble agent" id="typing"><div class="txt typing" style="padding:0"><i></i><i></i><i></i></div></div>'));
+      tape.scrollTop = tape.scrollHeight;
+    } else if (e) { e.remove(); }
+  }
+  function setChips(list) {
+    var host2 = U.$('#chips');
+    host2.innerHTML = (list || []).slice(0, 3).map(function (c) {
+      return '<button class="chip" type="button">' + U.esc(c) + '</button>';
+    }).join('');
+    U.$$('.chip', host2).forEach(function (b) {
+      b.addEventListener('click', function () { send(b.textContent); });
+    });
+  }
+
+  function submit() {
+    var box = U.$('#say');
+    var v = box.value.trim();
+    if (!v) return;
+    box.value = '';
+    box.style.height = 'auto';
+    send(v);
+  }
+
+  function send(text) {
+    if (busy || !text) return;
+    busy = true;
+    setChips([]);
+    bubble('caller', text);
+    typing(true);
+    var t = tenant();
+    var res;
+    try {
+      res = A.respond(t, session, text, { now: new Date(), bookings: S.bookings() });
+    } catch (err) {
+      typing(false);
+      busy = false;
+      bubble('agent', 'Sorry, something went wrong at my end. Say that again?');
+      return;
+    }
+    var wait = Math.min(1500, 420 + res.text.length * 7);
+    setTimeout(function () {
+      typing(false);
+      bubble('agent', res.text);
+      speak(res.text);
+      applyActions(res.actions);
+      pushTrace(res.trace);
+      paintSlots();
+      setChips(res.chips && res.chips.length ? res.chips : (session.ended ? [] : null));
+      if (session.ended) {
+        sys('Call ended · ' + session.turns.length + ' turns');
+        U.$('#callSub').textContent = 'call ended';
+        var lamp = U.$('#lamp'); if (lamp) lamp.style.animation = 'none', lamp.style.opacity = '.3';
+        clearInterval(ticking);
+        archive();
+      }
+      busy = false;
+    }, wait);
+  }
+
+  function speak(text) {
+    if (!S.get().settings.voice) return;
+    V.speak(text, tenant().agent.style);
+  }
+
+  /* ---- side effects ------------------------------------------------------ */
+  function applyActions(actions) {
+    (actions || []).forEach(function (a) {
+      if (a.type === 'booking') {
+        S.addBooking(a.booking);
+        outcomes.push({ type: 'booking', data: a.booking });
+        U.toast('Booking saved to the diary', 'calendar');
+      } else if (a.type === 'cancel') {
+        S.cancelBooking(a.bookingId);
+        outcomes.push({ type: 'cancel', data: a });
+      } else if (a.type === 'message') {
+        S.addMessage({ from: a.from, phone: a.phone, body: a.body, channel: channel });
+        outcomes.push({ type: 'message', data: a });
+        U.toast('Message logged for the team', 'note');
+      } else if (a.type === 'transfer') {
+        S.addEscalation({ reason: 'Caller asked for a person', to: a.to, priority: 'normal' });
+        outcomes.push({ type: 'transfer', data: a });
+        sys('Transferring to ' + a.to);
+      } else if (a.type === 'escalation') {
+        S.addEscalation({ reason: a.reason, to: tenant().contact.human, priority: a.priority });
+        outcomes.push({ type: 'escalation', data: a });
+        U.toast('Flagged to ' + (tenant().contact.human || 'the team'), 'alert');
+      }
+    });
+    paintOutcomes();
+  }
+
+  function paintOutcomes() {
+    var el = U.$('#outcomeList');
+    if (!el) return;
+    if (!outcomes.length) {
+      el.innerHTML = '<p class="muted" style="font-size:13px">Bookings, messages and hand-offs land here as they happen.</p>';
+      return;
+    }
+    var t = tenant();
+    el.innerHTML = outcomes.map(function (o) {
+      if (o.type === 'booking') {
+        var b = o.data, d = new Date(b.at);
+        return '<div class="outcome out-book">' + U.icon('calendar') +
+          '<div><b>Booked &middot; ' + U.esc(b.serviceName) + '</b>' +
+          '<span>' + U.esc(U.dayStamp(b.at) + ' at ' + A.fmtTime(d.getHours() * 60 + d.getMinutes()) + ' &middot; ' + b.name + ' &middot; ' + A.money(b.price, t.currency)) + '</span></div></div>';
+      }
+      if (o.type === 'message') {
+        return '<div class="outcome out-msg">' + U.icon('note') +
+          '<div><b>Message taken</b><span>' + U.esc(o.data.from + ' &middot; ' + o.data.phone) + '</span></div></div>';
+      }
+      if (o.type === 'transfer') {
+        return '<div class="outcome out-esc">' + U.icon('transfer') +
+          '<div><b>Transferred</b><span>' + U.esc('to ' + o.data.to) + '</span></div></div>';
+      }
+      if (o.type === 'cancel') {
+        return '<div class="outcome out-msg">' + U.icon('close') + '<div><b>Booking cancelled</b><span>removed from the diary</span></div></div>';
+      }
+      return '<div class="outcome out-esc">' + U.icon('alert') +
+        '<div><b>Escalated</b><span>' + U.esc(o.data.reason || '') + '</span></div></div>';
+    }).join('');
+  }
+
+  function pushTrace(tr) {
+    var el = U.$('#traceList');
+    if (!el || !tr) return;
+    if (el.querySelector('p')) el.innerHTML = '';
+    var pct = Math.round((tr.confidence || 0) * 100);
+    var rows = '';
+    var ents = Object.keys(tr.entities || {});
+    if (ents.length) {
+      rows += '<div><span class="k">Heard</span><span class="v">' + ents.map(function (k) {
+        return '<span class="tag">' + U.esc(k + ': ' + tr.entities[k]) + '</span>';
+      }).join('') + '</span></div>';
+    }
+    if (tr.matched && tr.matched.length) {
+      rows += '<div><span class="k">Matched</span><span class="v">' + tr.matched.slice(0, 5).map(function (m) {
+        return '<span class="tag">' + U.esc(m) + '</span>';
+      }).join('') + '</span></div>';
+    }
+    if (tr.source) rows += '<div><span class="k">Source</span><span class="v">' + U.esc(tr.source) + '</span></div>';
+    if (tr.action) rows += '<div><span class="k">Did</span><span class="v">' + U.esc(tr.action.replace(/_/g, ' ')) + '</span></div>';
+    var item = U.frag(
+      '<div class="trace-item">' +
+        '<div class="trace-top"><span class="trace-intent">' + U.esc(tr.intent || 'unknown') + '</span>' +
+        '<span class="trace-conf">' + pct + '%</span></div>' +
+        '<div class="meter"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="trace-rows">' + rows + '</div>' +
+      '</div>');
+    el.insertBefore(item, el.firstChild);
+    while (el.children.length > 8) el.removeChild(el.lastChild);
+  }
+
+  function paintSlots() {
+    var el = U.$('#slotList');
+    if (!el) return;
+    var s = session ? session.slots : {};
+    var t = tenant();
+    var rows = [
+      ['Service', s.service ? s.service.name : null],
+      ['Day', s.date ? A.fmtDate(s.date, new Date()) : null],
+      ['Time', s.time && !s.time.vague ? A.fmtTime(s.time.mins) : null],
+      ['Name', s.name || null],
+      ['Number', s.phone || null]
+    ];
+    var any = rows.some(function (r) { return r[1]; });
+    el.innerHTML = rows.map(function (r) {
+      var done = !!r[1];
+      return '<div class="slot' + (done ? ' done' : '') + '">' +
+        '<span class="box">' + (done ? U.icon('check') : '') + '</span>' +
+        '<span>' + r[0] + '</span>' +
+        '<span class="val">' + U.esc(r[1] || '—') + '</span></div>';
+    }).join('') + (any ? '' : '<p class="muted" style="font-size:12.5px;margin-top:4px">Nothing needed yet. Ask for a booking and watch these fill in.</p>');
+  }
+
+  /* ---- microphone -------------------------------------------------------- */
+  function toggleMic() {
+    var btn = U.$('#mic');
+    if (listening) { V.hush(); return; }
+    listening = true;
+    btn.classList.add('rec');
+    var box = U.$('#say');
+    V.listen({
+      interim: function (t) { box.value = t; },
+      final: function (t) { box.value = t; listening = false; btn.classList.remove('rec'); submit(); },
+      end: function () { listening = false; btn.classList.remove('rec'); },
+      error: function (e) {
+        listening = false;
+        btn.classList.remove('rec');
+        U.toast(e === 'not-allowed' || e === 'blocked'
+          ? 'The microphone is blocked here — type instead'
+          : 'Speech input is not available in this browser', 'alert');
+      }
+    });
+  }
+
+  root.Desk = {
+    render: render,
+    leave: function () { archive(); clearInterval(ticking); V.stop(); }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- studio.js ---- */
+/* studio.js — everything the agent knows, editable. Each change writes straight
+   to the tenant, so the front desk behaves differently on the very next turn. */
+(function (root) {
+  'use strict';
+  var U = root.UI, S = root.Store, A = root.Agent, Seed = root.Seed;
+  var section = 'agent';
+  var host = null;
+
+  var SECTIONS = [
+    ['agent', 'Agent'],
+    ['business', 'Business'],
+    ['hours', 'Opening hours'],
+    ['services', 'Services'],
+    ['knowledge', 'Knowledge'],
+    ['rules', 'Policies & rules'],
+    ['launch', 'Go live']
+  ];
+
+  function t() { return S.tenant(); }
+
+  function render(el) {
+    host = el || host;
+    host.innerHTML =
+      '<div class="studio">' +
+        '<nav class="studio-nav" aria-label="Studio sections">' +
+          SECTIONS.map(function (s) {
+            return '<button class="snav" data-sec="' + s[0] + '" aria-current="' + (section === s[0]) + '">' + s[1] + '</button>';
+          }).join('') +
+        '</nav>' +
+        '<div class="studio-panes" id="panes"></div>' +
+      '</div>';
+    U.$$('.snav', host).forEach(function (b) {
+      b.addEventListener('click', function () {
+        section = b.getAttribute('data-sec');
+        U.$$('.snav', host).forEach(function (x) { x.setAttribute('aria-current', String(x === b)); });
+        paint();
+      });
+    });
+    paint();
+  }
+
+  function paint() {
+    var el = U.$('#panes');
+    el.innerHTML = tryStrip() + ({
+      agent: agentPane, business: businessPane, hours: hoursPane,
+      services: servicesPane, knowledge: knowledgePane, rules: rulesPane, launch: launchPane
+    }[section])();
+    bindTry();
+    bind();
+  }
+
+  /* ---- ask it something, right here -------------------------------------- */
+  function tryStrip() {
+    return '<div class="card tryit"><div class="card-body">' +
+      '<div class="eyebrow" style="margin-bottom:8px">Test against these settings</div>' +
+      '<div class="row">' +
+        '<input type="text" id="tryQ" placeholder="Ask ' + U.esc(t().agent.name) + ' anything a caller might ask…">' +
+        '<button class="btn btn-primary" id="tryGo" type="button">Ask</button>' +
+      '</div>' +
+      '<div class="answer" id="tryA"></div>' +
+    '</div></div>';
+  }
+
+  function bindTry() {
+    var q = U.$('#tryQ'), go = U.$('#tryGo'), a = U.$('#tryA');
+    if (!q) return;
+    function run() {
+      var v = q.value.trim();
+      if (!v) return;
+      var tn = t();
+      var s = A.newSession(tn, 'chat', new Date());
+      var res = A.respond(tn, s, v, { now: new Date(), bookings: S.bookings() });
+      a.innerHTML = '<div>' + U.esc(res.text) + '</div><div class="src">' +
+        U.esc((res.trace.intent || 'unknown') + ' · ' + Math.round(res.trace.confidence * 100) + '% · ' + (res.trace.source || 'no source')) + '</div>';
+    }
+    go.addEventListener('click', run);
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+  }
+
+  /* ---- panes -------------------------------------------------------------- */
+  function card(title, note, body) {
+    return '<div class="card"><div class="card-head"><h3>' + U.esc(title) + '</h3>' +
+      (note ? '<span class="muted" style="font-size:12.5px;margin-left:auto">' + U.esc(note) + '</span>' : '') +
+      '</div><div class="card-body">' + body + '</div></div>';
+  }
+  function field(label, key, value, hint, type) {
+    return '<div class="field"><label for="f_' + key + '">' + U.esc(label) + '</label>' +
+      '<input type="' + (type || 'text') + '" id="f_' + key + '" data-bind="' + key + '" value="' + U.esc(value || '') + '">' +
+      (hint ? '<span class="hint">' + U.esc(hint) + '</span>' : '') + '</div>';
+  }
+  function area(label, key, value, hint) {
+    return '<div class="field"><label for="f_' + key + '">' + U.esc(label) + '</label>' +
+      '<textarea id="f_' + key + '" data-bind="' + key + '">' + U.esc(value || '') + '</textarea>' +
+      (hint ? '<span class="hint">' + U.esc(hint) + '</span>' : '') + '</div>';
+  }
+
+  function agentPane() {
+    var x = t();
+    return card('Who answers the phone', 'Heard on every call', 
+      '<div class="grid2">' +
+        field('Agent name', 'agent.name', x.agent.name, 'The name callers hear.') +
+        '<div class="field"><label for="f_style">Manner</label><select class="ctl" id="f_style" data-bind="agent.style">' +
+          ['warm', 'brisk', 'formal'].map(function (s) {
+            return '<option value="' + s + '"' + (x.agent.style === s ? ' selected' : '') + '>' +
+              (s === 'warm' ? 'Warm — unhurried, reassuring' : s === 'brisk' ? 'Brisk — straight to the point' : 'Formal — measured and precise') + '</option>';
+          }).join('') + '</select><span class="hint">Sets the wording and the speaking voice.</span></div>' +
+      '</div>' +
+      '<div style="height:14px"></div>' +
+      area('Opening line', 'agent.greeting', x.agent.greeting, 'Leave empty and one is generated from the business name.') +
+      '<div style="height:14px"></div>' +
+      '<div class="grid2">' +
+        field('Sign-off', 'agent.signoff', x.agent.signoff) +
+        field('Notes on manner', 'agent.persona', x.agent.persona, 'For your own reference.') +
+      '</div>');
+  }
+
+  function businessPane() {
+    var x = t();
+    return card('The business', 'Used in answers about who and where you are',
+      '<div class="grid2">' +
+        field('Name', 'name', x.name) +
+        field('What you do', 'industry', x.industry) +
+        field('Phone', 'contact.phone', x.contact.phone) +
+        field('Email', 'contact.email', x.contact.email) +
+      '</div>' +
+      '<div style="height:14px"></div>' +
+      field('Address', 'contact.address', x.contact.address) +
+      '<div style="height:14px"></div>' +
+      '<div class="grid2">' +
+        field('Parking and directions', 'contact.parking', x.contact.parking, 'Answered when someone asks how to get to you.') +
+        field('Who callers get put through to', 'contact.human', x.contact.human, 'Named on every hand-off.') +
+      '</div>' +
+      '<div style="height:14px"></div>' +
+      '<div class="field" style="max-width:220px"><label for="f_cur">Currency</label>' +
+      '<select class="ctl" id="f_cur" data-bind="currency">' +
+        Object.keys(A.CURRENCY).map(function (c) {
+          return '<option value="' + c + '"' + (x.currency === c ? ' selected' : '') + '>' + c + ' ' + A.CURRENCY[c] + '</option>';
+        }).join('') + '</select></div>');
+  }
+
+  function hoursPane() {
+    var x = t();
+    var rows = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(function (d) {
+      var h = x.hours[d];
+      return '<div class="hours-row' + (h ? '' : ' shut') + '">' +
+        '<span class="day">' + Seed.DAY_LABEL[d] + '</span>' +
+        '<label class="switch"><input type="checkbox" data-day="' + d + '"' + (h ? ' checked' : '') + '><span class="track"></span>' +
+        '<span class="sr">Open on ' + Seed.DAY_LABEL[d] + '</span></label>' +
+        '<span class="times">' +
+          (h ? '<input type="time" data-hour="' + d + '" data-idx="0" value="' + h[0] + '"> to ' +
+               '<input type="time" data-hour="' + d + '" data-idx="1" value="' + h[1] + '">'
+             : '<span>Closed</span>') +
+        '</span></div>';
+    }).join('');
+    return card('When you are open', 'The agent answers around the clock either way',
+      rows + '<p class="hint" style="margin-top:12px">Outside these hours the agent still picks up: it says you are closed, then books and takes messages as normal.</p>');
+  }
+
+  function servicesPane() {
+    var x = t();
+    var body = x.services.length ? '<div class="rowlist">' + x.services.map(function (s, i) {
+      return '<div class="rowitem"><div class="top">' +
+        '<input type="text" class="grow" data-svc="' + i + '" data-k="name" value="' + U.esc(s.name) + '" aria-label="Service name">' +
+        '<input type="number" style="width:88px" data-svc="' + i + '" data-k="minutes" value="' + s.minutes + '" aria-label="Minutes"><span class="muted" style="font-size:12px">min</span>' +
+        '<input type="number" style="width:104px" data-svc="' + i + '" data-k="price" value="' + s.price + '" aria-label="Price"><span class="muted" style="font-size:12px">' + U.esc(A.CURRENCY[x.currency] || '') + '</span>' +
+        '<button class="btn btn-sm btn-danger" data-del-svc="' + i + '" type="button" aria-label="Remove ' + U.esc(s.name) + '">' + U.icon('trash') + '</button>' +
+        '</div>' +
+        '<input type="text" data-svc="' + i + '" data-k="note" value="' + U.esc(s.note || '') + '" placeholder="Anything the agent should add when quoting this" aria-label="Note">' +
+      '</div>';
+    }).join('') + '</div>' : '<p class="empty">No services yet. Add one and the agent can quote and book it.</p>';
+    return card('What you sell', x.services.length + ' service' + (x.services.length === 1 ? '' : 's'),
+      body + '<button class="btn btn-sm" id="addSvc" type="button" style="margin-top:12px">' + U.icon('plus') + 'Add a service</button>');
+  }
+
+  function knowledgePane() {
+    var x = t();
+    var body = x.faqs.length ? '<div class="rowlist">' + x.faqs.map(function (f, i) {
+      return '<div class="rowitem">' +
+        '<div class="top"><input type="text" class="grow" data-faq="' + i + '" data-k="q" value="' + U.esc(f.q) + '" aria-label="Question">' +
+        '<button class="btn btn-sm btn-danger" data-del-faq="' + i + '" type="button" aria-label="Remove question">' + U.icon('trash') + '</button></div>' +
+        '<textarea data-faq="' + i + '" data-k="a" aria-label="Answer">' + U.esc(f.a) + '</textarea>' +
+        '<input type="text" data-faq="' + i + '" data-k="tags" value="' + U.esc((f.tags || []).join(', ')) + '" placeholder="Words a caller might use, comma separated" aria-label="Trigger words">' +
+      '</div>';
+    }).join('') + '</div>' : '<p class="empty">Nothing in the knowledge base yet. Anything you add here gets answered word for word.</p>';
+    return card('Questions you get asked', x.faqs.length + ' answer' + (x.faqs.length === 1 ? '' : 's'),
+      body + '<button class="btn btn-sm" id="addFaq" type="button" style="margin-top:12px">' + U.icon('plus') + 'Add an answer</button>');
+  }
+
+  function rulesPane() {
+    var x = t();
+    return card('Policies', null,
+      '<div class="grid2">' +
+        area('Payment', 'policies.payment', x.policies.payment) +
+        area('Cancellations', 'policies.cancellation', x.policies.cancellation, 'Read back when a booking is confirmed.') +
+      '</div>') +
+      '<div style="height:18px"></div>' +
+      card('When to stop and fetch a person', 'Checked before anything else',
+        '<div class="grid2">' +
+          field('Words that mean it is urgent', 'urgent.keywords', (x.urgent.keywords || []).join(', '), 'Comma separated. Matched before any other routing.') +
+          field('Who gets pulled in', 'contact.human', x.contact.human) +
+        '</div>' +
+        '<div style="height:14px"></div>' +
+        area('What the agent says when that happens', 'urgent.message', x.urgent.message,
+          'Say what happens next, not just that it is urgent.') +
+        '<div style="height:14px"></div>' +
+        area('Note for your team', 'escalation.note', x.escalation.note));
+  }
+
+  function launchPane() {
+    var x = t();
+    var snippet = '<script src="https://switchboard.app/desk.js"\n        data-desk="' + x.id + '"\n        data-name="' + x.agent.name + '"><\/script>';
+    return card('Put it on your site', 'Copy this into the page footer',
+      '<pre style="background:var(--board);color:var(--board-ink);padding:14px;border-radius:10px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6;margin:0">' + U.esc(snippet) + '</pre>' +
+      '<button class="btn btn-sm" id="copySnip" type="button" style="margin-top:10px">Copy</button>') +
+    '<div style="height:18px"></div>' +
+    card('Forward your phone', 'What callers reach when nobody picks up',
+      '<div class="grid2">' +
+        '<div><div class="eyebrow">Your number</div><div style="font-family:var(--mono);font-size:16px;margin-top:4px">' + U.esc(x.contact.phone || 'not set') + '</div></div>' +
+        '<div><div class="eyebrow">Forward to</div><div style="font-family:var(--mono);font-size:16px;margin-top:4px">+1 415 555 0100</div></div>' +
+      '</div>' +
+      '<p class="hint" style="margin-top:12px">Set your carrier to divert on no-answer and after hours. Calls land here, and everything the agent does shows up under Activity.</p>') +
+    '<div style="height:18px"></div>' +
+    card('This business', null,
+      '<p class="muted" style="font-size:13.5px">' + U.esc(x.blurb || '') + '</p>' +
+      (x.custom || S.get().tenants.length > 1
+        ? '<button class="btn btn-sm btn-danger" id="delTenant" type="button" style="margin-top:12px">' + U.icon('trash') + 'Remove ' + U.esc(x.name) + '</button>'
+        : ''));
+  }
+
+  /* ---- binding ------------------------------------------------------------ */
+  function setPath(obj, path, value) {
+    var parts = path.split('.'), o = obj;
+    for (var i = 0; i < parts.length - 1; i++) { if (!o[parts[i]]) o[parts[i]] = {}; o = o[parts[i]]; }
+    o[parts[parts.length - 1]] = value;
+  }
+
+  function bind() {
+    var x = t();
+
+    U.$$('[data-bind]', host).forEach(function (input) {
+      var path = input.getAttribute('data-bind');
+      input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', function () {
+        var v = input.value;
+        if (path === 'urgent.keywords') {
+          v = v.split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+        }
+        setPath(x, path, v);
+        S.touch('studio');
+      });
+    });
+
+    U.$$('[data-day]', host).forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var d = cb.getAttribute('data-day');
+        x.hours[d] = cb.checked ? ['09:00', '17:00'] : null;
+        S.touch('hours');
+        paint();
+      });
+    });
+    U.$$('[data-hour]', host).forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var d = inp.getAttribute('data-hour'), i = +inp.getAttribute('data-idx');
+        if (!x.hours[d]) return;
+        x.hours[d][i] = inp.value || (i ? '17:00' : '09:00');
+        S.touch('hours');
+      });
+    });
+
+    U.$$('[data-svc]', host).forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var i = +inp.getAttribute('data-svc'), k = inp.getAttribute('data-k');
+        x.services[i][k] = (k === 'minutes' || k === 'price') ? (parseInt(inp.value, 10) || 0) : inp.value;
+        S.touch('services');
+      });
+    });
+    U.$$('[data-del-svc]', host).forEach(function (b) {
+      b.addEventListener('click', function () {
+        x.services.splice(+b.getAttribute('data-del-svc'), 1);
+        S.touch('services'); paint();
+      });
+    });
+    var addSvc = U.$('#addSvc');
+    if (addSvc) addSvc.addEventListener('click', function () {
+      x.services.push({ id: 's' + Date.now().toString(36), name: 'New service', minutes: 30, price: 0, note: '' });
+      S.touch('services'); paint();
+    });
+
+    U.$$('[data-faq]', host).forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var i = +inp.getAttribute('data-faq'), k = inp.getAttribute('data-k');
+        if (k === 'tags') x.faqs[i].tags = inp.value.split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+        else x.faqs[i][k] = inp.value;
+        S.touch('faqs');
+      });
+    });
+    U.$$('[data-del-faq]', host).forEach(function (b) {
+      b.addEventListener('click', function () {
+        x.faqs.splice(+b.getAttribute('data-del-faq'), 1);
+        S.touch('faqs'); paint();
+      });
+    });
+    var addFaq = U.$('#addFaq');
+    if (addFaq) addFaq.addEventListener('click', function () {
+      x.faqs.push({ q: 'A question callers ask', a: 'The answer you want given.', tags: [] });
+      S.touch('faqs'); paint();
+    });
+
+    var copy = U.$('#copySnip');
+    if (copy) copy.addEventListener('click', function () {
+      var text = U.$('pre', host).textContent;
+      if (root.navigator.clipboard) {
+        root.navigator.clipboard.writeText(text).then(function () { U.toast('Snippet copied'); },
+          function () { U.toast('Select the snippet to copy it', 'note'); });
+      } else { U.toast('Select the snippet to copy it', 'note'); }
+    });
+
+    var del = U.$('#delTenant');
+    if (del) del.addEventListener('click', function () {
+      if (S.get().tenants.length < 2) { U.toast('Keep at least one business', 'alert'); return; }
+      var name = x.name;
+      S.removeTenant(x.id);
+      U.toast(name + ' removed');
+    });
+  }
+
+  root.Studio = { render: render };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- activity.js ---- */
+/* activity.js — what the desk actually did: the numbers, the diary, and every
+   transcript. Charts are inline SVG on a palette validated for both themes. */
+(function (root) {
+  'use strict';
+  var U = root.UI, S = root.Store, A = root.Agent;
+  var host = null, openConvo = null;
+
+  var INTENT_LABEL = {
+    book: 'Booking', hours: 'Opening hours', pricing: 'Prices', faq: 'A question they had',
+    message: 'Left a message', human: 'Wanted a person', services: 'What you offer',
+    location: 'Where you are', urgent: 'Something urgent', reschedule: 'Moving a booking',
+    cancel: 'Cancelling', greeting: 'Just saying hello', unknown: 'Not understood', thanks: 'Thanks', bye: 'Goodbye'
+  };
+  function intentLabel(i) { return INTENT_LABEL[i] || i; }
+
+  function render(el) {
+    host = el || host;
+    var t = S.tenant();
+    var now = new Date();
+    var st = S.stats(now);
+    var diary = S.bookings().filter(function (b) { return b.at >= now.getTime(); }).sort(function (a, b) { return a.at - b.at; });
+
+    host.innerHTML =
+      '<div style="display:flex;align-items:baseline;gap:12px;margin-bottom:16px;flex-wrap:wrap">' +
+        '<h1 style="font-size:23px">' + U.esc(t.name) + '</h1>' +
+        '<span class="muted" style="font-size:13.5px">last 14 days at the front desk</span>' +
+      '</div>' +
+
+      '<div class="kpis">' +
+        kpi(st.handled, 'Calls answered', st.handled ? Math.round(st.handled / 14) + ' a day' : 'no traffic yet') +
+        kpi(st.deflection + '%', 'Finished without a person', st.escalated + ' passed on') +
+        kpi(st.afterHours, 'Answered out of hours', st.handled ? Math.round((st.afterHours / st.handled) * 100) + '% of all calls' : '—') +
+        kpi(st.booked, 'Bookings taken', diary.length + ' on the books') +
+        kpi(U.mmss(st.avgSeconds), 'Average call', 'from hello to goodbye') +
+        kpi(A.money(st.revenue, t.currency), 'Booked in', 'value of the diary ahead') +
+      '</div>' +
+
+      '<div style="height:18px"></div>' +
+      '<div class="charts">' +
+        '<div class="card"><div class="card-head"><h3>Calls a day</h3></div><div class="card-body">' +
+          '<div class="legend"><span><i style="background:var(--c1)"></i>Handled by ' + U.esc(t.agent.name) + '</span>' +
+          '<span><i style="background:var(--c2)"></i>Passed to a person</span></div>' +
+          '<div class="chart" id="chDays">' + dayChart(st) + '<div class="tip" id="tipDays"></div></div>' +
+          tableView('Calls a day, as a table', ['Day', 'Handled', 'Passed on'],
+            st.days.map(function (d) { return [U.dayStamp(d.date.getTime()), String(d.total - d.escalated), String(d.escalated)]; })) +
+        '</div></div>' +
+        '<div class="card"><div class="card-head"><h3>What people call about</h3></div><div class="card-body">' +
+          (st.intents.length ? '<div class="chart" id="chIntents">' + intentChart(st) + '</div>'
+            : '<p class="empty">No calls yet. Take one on the front desk and it shows up here.</p>') +
+        '</div></div>' +
+      '</div>' +
+
+      '<div style="height:16px"></div>' +
+      '<div class="card"><div class="card-head"><h3>When calls come in</h3>' +
+        '<span class="muted" style="font-size:12.5px;margin-left:auto">shaded band is when you are open</span></div>' +
+        '<div class="card-body"><div class="chart" id="chHours">' + hourChart(st, t) + '<div class="tip" id="tipHours"></div></div>' +
+        '<p class="hint" style="margin-top:10px">' + outOfHoursNote(st, t) + '</p>' +
+        tableView('Calls by hour, as a table', ['Hour', 'Calls', 'Open?'],
+          st.byHour.map(function (v, h) {
+            var w = openWindow(t);
+            return [A.fmtTime(h * 60), String(v), w && h >= w[0] && h < w[1] ? 'open' : 'closed'];
+          })) +
+        '</div></div>' +
+
+      '<div style="height:16px"></div>' +
+      '<div class="charts">' +
+        '<div class="card"><div class="card-head"><h3>The diary</h3>' +
+          '<span class="muted" style="font-size:12.5px;margin-left:auto">' + diary.length + ' upcoming</span></div>' +
+          '<div class="card-body" style="padding:14px 6px">' + diaryTable(diary, t) + '</div></div>' +
+        '<div class="card"><div class="card-head"><h3>For your attention</h3></div>' +
+          '<div class="card-body" style="padding:14px 6px">' + attentionList() + '</div></div>' +
+      '</div>' +
+
+      '<div style="height:16px"></div>' +
+      '<div class="card"><div class="card-head"><h3>Every call</h3>' +
+        '<span class="muted" style="font-size:12.5px;margin-left:auto">newest first &middot; click a row for the transcript</span></div>' +
+        '<div class="card-body" style="padding:14px 6px">' + convoTable() + '</div></div>';
+
+    wire();
+  }
+
+  function kpi(n, label, sub) {
+    return '<div class="kpi"><div class="n">' + U.esc(String(n)) + '</div><div class="l">' + U.esc(label) + '</div>' +
+      (sub ? '<div class="sub">' + U.esc(sub) + '</div>' : '') + '</div>';
+  }
+
+  function tableView(summary, heads, rows) {
+    return '<details class="tableview"><summary>' + U.esc(summary) + '</summary><div class="scroll-x"><table class="data"><thead><tr>' +
+      heads.map(function (h) { return '<th>' + U.esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr>' + r.map(function (c, i) { return '<td' + (i ? ' class="num"' : '') + '>' + U.esc(c) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div></details>';
+  }
+
+  /* ---- charts ------------------------------------------------------------ */
+  function dayChart(st) {
+    var W = 660, H = 190, L = 30, R = 8, T = 10, B = 26;
+    var days = st.days;
+    var max = Math.max(4, days.reduce(function (m, d) { return Math.max(m, d.total); }, 0));
+    var step = Math.ceil(max / 4);
+    max = step * 4;
+    var bw = (W - L - R) / days.length;
+    var barW = Math.min(24, bw - 7);
+    var y = function (v) { return T + (H - T - B) * (1 - v / max); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Calls a day over the last fortnight">';
+    for (var g = 0; g <= 4; g++) {
+      var gv = step * g;
+      svg += '<line class="gridline" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(gv) + '" y2="' + y(gv) + '"/>' +
+        '<text class="axis-t" x="' + (L - 7) + '" y="' + (y(gv) + 3.5) + '" text-anchor="end">' + gv + '</text>';
+    }
+    days.forEach(function (d, i) {
+      var cx = L + bw * i + bw / 2;
+      var x = cx - barW / 2;
+      var handled = d.total - d.escalated;
+      var yTop = y(d.total);
+      if (d.total > 0) {
+        // escalated sits on top, separated from the segment below by a 2px surface gap
+        if (d.escalated > 0) {
+          var hEsc = y(handled) - y(d.total) - 2;
+          svg += '<rect x="' + x + '" y="' + yTop + '" width="' + barW + '" height="' + Math.max(2, hEsc) +
+            '" rx="4" style="fill:var(--c2)"/>';
+        }
+        var hH = y(0) - y(handled);
+        if (hH > 0) {
+          svg += '<rect x="' + x + '" y="' + y(handled) + '" width="' + barW + '" height="' + hH +
+            '" rx="' + (d.escalated > 0 ? 0 : 4) + '" style="fill:var(--c1)"/>';
+          if (d.escalated > 0) svg += '<rect x="' + x + '" y="' + (y(0) - 4) + '" width="' + barW + '" height="4" style="fill:var(--c1)"/>';
+        }
+      }
+      if (i % 2 === 0) {
+        svg += '<text class="axis-t" x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle">' +
+          A.DAY_FULL[d.date.getDay()].slice(0, 2) + ' ' + d.date.getDate() + '</text>';
+      }
+      svg += '<rect class="hit" x="' + (L + bw * i) + '" y="' + T + '" width="' + bw + '" height="' + (H - T - B) +
+        '" data-i="' + i + '" data-label="' + U.esc(U.dayStamp(d.date.getTime())) + '" data-a="' + handled + '" data-b="' + d.escalated + '"/>';
+    });
+    return svg + '</svg>';
+  }
+
+  function intentChart(st) {
+    var rows = st.intents.slice(0, 7);
+    var max = rows.reduce(function (m, r) { return Math.max(m, r.n); }, 1);
+    var rowH = 30, W = 400, L = 0, barX = 148, H = rows.length * rowH + 6;
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="What callers ask about, most common first">';
+    rows.forEach(function (r, i) {
+      var yy = i * rowH + 6;
+      var w = Math.max(3, (W - barX - 34) * (r.n / max));
+      svg += '<text class="axis-t" x="' + L + '" y="' + (yy + 13) + '" style="font-family:var(--body);font-size:12.5px;fill:var(--ink-2)">' +
+        U.esc(intentLabel(r.intent)) + '</text>' +
+        '<rect x="' + barX + '" y="' + yy + '" width="' + w + '" height="17" rx="4" style="fill:var(--c1)"/>' +
+        '<text class="axis-t" x="' + (barX + w + 7) + '" y="' + (yy + 13) + '" style="fill:var(--ink-2)">' + r.n + '</text>';
+    });
+    return svg + '</svg>';
+  }
+
+  function openWindow(t) {
+    var from = 24, to = 0, any = false;
+    ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].forEach(function (d) {
+      var h = t.hours[d];
+      if (!h) return;
+      any = true;
+      from = Math.min(from, A.toMins(h[0]) / 60);
+      to = Math.max(to, A.toMins(h[1]) / 60);
+    });
+    return any ? [from, to] : null;
+  }
+
+  function hourChart(st, t) {
+    // wide viewBox so a full-width card scales this close to 1:1
+    var W = 1100, H = 190, L = 30, R = 10, T = 12, B = 26;
+    var max = Math.max(2, st.byHour.reduce(function (m, v) { return Math.max(m, v); }, 0));
+    var bw = (W - L - R) / 24;
+    var y = function (v) { return T + (H - T - B) * (1 - v / max); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Calls by hour of day against opening hours">';
+    var win = openWindow(t);
+    if (win) {
+      svg += '<rect class="band" x="' + (L + bw * win[0]) + '" y="' + T + '" width="' + (bw * (win[1] - win[0])) +
+        '" height="' + (H - T - B) + '" rx="6"/>';
+    }
+    var tick = Math.max(1, Math.ceil(max / 2));
+    for (var g = 0; g <= 2; g++) {
+      var gv = Math.min(max, tick * g);
+      svg += '<line class="gridline" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(gv) + '" y2="' + y(gv) + '"/>' +
+        '<text class="axis-t" x="' + (L - 7) + '" y="' + (y(gv) + 3.5) + '" text-anchor="end">' + gv + '</text>';
+    }
+    st.byHour.forEach(function (v, h) {
+      var x = L + bw * h + 3;
+      var w = bw - 6;
+      if (v > 0) svg += '<rect x="' + x + '" y="' + y(v) + '" width="' + w + '" height="' + (y(0) - y(v)) + '" rx="4" style="fill:var(--c1)"/>';
+      if (h % 2 === 0) svg += '<text class="axis-t" x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + A.fmtTime(h * 60) + '</text>';
+      svg += '<rect class="hit" x="' + (L + bw * h) + '" y="' + T + '" width="' + bw + '" height="' + (H - T - B) +
+        '" data-h="' + h + '" data-v="' + v + '"/>';
+    });
+    return svg + '</svg>';
+  }
+
+  function outOfHoursNote(st, t) {
+    if (!st.handled) return 'Once calls come in, this shows how many arrive while your door is shut.';
+    var pct = Math.round((st.afterHours / st.handled) * 100);
+    if (!st.afterHours) return 'Every call so far arrived while you were open.';
+    return pct + '% of calls arrived outside your opening hours — ' + st.afterHours +
+      ' calls that would otherwise have gone to voicemail.';
+  }
+
+  /* ---- tables ------------------------------------------------------------ */
+  function diaryTable(diary, t) {
+    if (!diary.length) return '<p class="empty">Nothing booked yet.</p>';
+    return '<div class="scroll-x"><table class="data"><thead><tr><th>When</th><th>Who</th><th>What</th><th></th></tr></thead><tbody>' +
+      diary.slice(0, 9).map(function (b) {
+        var d = new Date(b.at);
+        return '<tr><td class="num">' + U.esc(U.dayStamp(b.at)) + '<br><span class="muted">' +
+          U.esc(A.fmtTime(d.getHours() * 60 + d.getMinutes())) + '</span></td>' +
+          '<td>' + U.esc(b.name) + (b.phone ? '<br><span class="muted num">' + U.esc(b.phone) + '</span>' : '') + '</td>' +
+          '<td>' + U.esc(b.serviceName) + '<br><span class="muted">' + U.esc(A.money(b.price, t.currency)) + '</span></td>' +
+          '<td style="text-align:right"><button class="btn btn-sm btn-ghost" data-cancel="' + U.esc(b.id) + '">Cancel</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function attentionList() {
+    var msgs = S.messages(), esc = S.escalations();
+    if (!msgs.length && !esc.length) {
+      return '<p class="empty">Nothing waiting. Messages and hand-offs land here.</p>';
+    }
+    var rows = esc.map(function (e) {
+      return '<tr><td><span class="pill pill-alert"><i class="dot"></i>' +
+        U.esc(e.priority === 'high' ? 'Urgent' : 'Hand-off') + '</span></td>' +
+        '<td>' + U.esc(e.reason) + '<br><span class="muted">to ' + U.esc(e.to || 'the team') + '</span></td>' +
+        '<td class="num muted">' + U.esc(U.relative(e.at)) + '</td></tr>';
+    }).concat(msgs.map(function (m) {
+      return '<tr><td><span class="pill pill-signal"><i class="dot"></i>Message</span></td>' +
+        '<td>' + U.esc(m.body) + '<br><span class="muted">' + U.esc(m.from + ' · ' + m.phone) + '</span></td>' +
+        '<td class="num muted">' + U.esc(U.relative(m.at)) + '</td></tr>';
+    }));
+    return '<div class="scroll-x"><table class="data"><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+
+  function convoTable() {
+    var list = S.conversations().slice().sort(function (a, b) { return b.startedAt - a.startedAt; }).slice(0, 14);
+    if (!list.length) return '<p class="empty">No calls recorded yet.</p>';
+    return '<div class="scroll-x"><table class="data"><thead><tr><th>When</th><th>Channel</th><th>About</th><th>Turns</th><th>Length</th><th>Outcome</th></tr></thead><tbody>' +
+      list.map(function (c) {
+        var out = c.escalated ? '<span class="pill pill-alert">Passed on</span>'
+          : c.booked ? '<span class="pill pill-live">Booked</span>'
+            : '<span class="pill">Answered</span>';
+        return '<tr class="convo-row" data-convo="' + U.esc(c.id) + '">' +
+          '<td class="num">' + U.esc(U.relative(c.startedAt)) + '</td>' +
+          '<td>' + U.esc(c.channel) + (c.transcript ? ' <span class="muted">· live</span>' : '') + '</td>' +
+          '<td>' + U.esc(intentLabel(c.intent)) + '</td>' +
+          '<td class="num">' + c.turns + '</td>' +
+          '<td class="num">' + U.mmss(c.seconds) + '</td>' +
+          '<td>' + out + '</td></tr>' +
+          (openConvo === c.id && c.transcript
+            ? '<tr><td colspan="6"><div class="transcript">' + c.transcript.map(function (l) {
+                return '<div class="tline ' + l.who + '"><span class="w">' + (l.who === 'agent' ? 'Desk' : 'Caller') +
+                  '</span><span class="t">' + U.esc(l.text) + '</span></div>';
+              }).join('') + '</div></td></tr>'
+            : (openConvo === c.id
+              ? '<tr><td colspan="6"><p class="muted" style="font-size:13px;padding:6px 12px">This one predates the live desk, so there is no transcript stored.</p></td></tr>'
+              : ''));
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---- interaction -------------------------------------------------------- */
+  function wire() {
+    var t = S.tenant();
+    hoverChart('#chDays', '#tipDays', function (el) {
+      return '<b>' + el.getAttribute('data-label') + '</b>' +
+        '<span class="r"><i style="background:var(--c1)"></i>' + el.getAttribute('data-a') + ' handled</span>' +
+        '<span class="r"><i style="background:var(--c2)"></i>' + el.getAttribute('data-b') + ' passed on</span>';
+    });
+    hoverChart('#chHours', '#tipHours', function (el) {
+      var h = +el.getAttribute('data-h');
+      return '<b>' + A.fmtTime(h * 60) + '–' + A.fmtTime(((h + 1) % 24) * 60) + '</b>' +
+        '<span class="r">' + el.getAttribute('data-v') + ' call' + (el.getAttribute('data-v') === '1' ? '' : 's') + '</span>';
+    });
+
+    U.$$('[data-cancel]', host).forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        S.cancelBooking(b.getAttribute('data-cancel'));
+        U.toast('Booking cancelled');
+      });
+    });
+    U.$$('.convo-row', host).forEach(function (r) {
+      r.addEventListener('click', function () {
+        var id = r.getAttribute('data-convo');
+        openConvo = openConvo === id ? null : id;
+        render();
+      });
+    });
+  }
+
+  function hoverChart(sel, tipSel, build) {
+    var box = U.$(sel, host);
+    if (!box) return;
+    var tip = U.$(tipSel, host);
+    U.$$('.hit', box).forEach(function (h) {
+      h.addEventListener('mouseenter', function () {
+        tip.innerHTML = build(h);
+        tip.classList.add('on');
+        var r = h.getBoundingClientRect(), br = box.getBoundingClientRect();
+        tip.style.left = (r.left - br.left + r.width / 2) + 'px';
+        tip.style.top = (r.top - br.top - 6) + 'px';
+      });
+      h.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
+    });
+    box.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
+  }
+
+  root.Activity = { render: render };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- app.js ---- */
+/* app.js — the shell: which view is showing, which business is loaded, and the
+   wizard that stands up a new front desk from scratch. */
+(function (root) {
+  'use strict';
+  var U = root.UI, S = root.Store, Seed = root.Seed;
+  var current = 'desk';
+
+  var PRESETS = {
+    clinic: {
+      label: 'Clinic or practice',
+      industry: 'Clinic',
+      services: [
+        { id: 'consult', name: 'First consultation', minutes: 30, price: 0, note: 'Free, no obligation.' },
+        { id: 'clean', name: 'Routine appointment', minutes: 45, price: 90, note: '' },
+        { id: 'emergency', name: 'Emergency visit', minutes: 30, price: 120, note: 'Same-day slots held until 10am.' }
+      ],
+      faqs: [
+        { q: 'Do you take insurance?', a: 'Tell callers which insurers you bill directly.', tags: ['insurance', 'cover', 'covered', 'claim'] },
+        { q: 'Are you taking new patients?', a: 'Yes, and the first appointment is a short consultation.', tags: ['new patient', 'accepting', 'taking', 'register'] },
+        { q: 'Where do I park?', a: 'Describe the parking here.', tags: ['park', 'parking', 'car'] }
+      ],
+      urgent: ['bleeding', 'severe', 'swelling', 'chest pain', 'collapsed']
+    },
+    salon: {
+      label: 'Salon, barber or spa',
+      industry: 'Salon',
+      services: [
+        { id: 'cut', name: 'Cut', minutes: 45, price: 40, note: '' },
+        { id: 'trim', name: 'Quick trim', minutes: 25, price: 22, note: 'In and out.' },
+        { id: 'combo', name: 'The full works', minutes: 75, price: 70, note: '' }
+      ],
+      faqs: [
+        { q: 'Do you take walk-ins?', a: 'We do, but weekends get busy — booking saves the wait.', tags: ['walk in', 'walk-in', 'queue', 'wait'] },
+        { q: 'Do you take card?', a: 'Card, cash or transfer.', tags: ['card', 'pay', 'payment', 'cash'] }
+      ],
+      urgent: []
+    },
+    trades: {
+      label: 'Trades and callouts',
+      industry: 'Trade services',
+      services: [
+        { id: 'callout', name: 'Callout and quote', minutes: 60, price: 0, note: 'Free within ten miles.' },
+        { id: 'repair', name: 'Standard repair', minutes: 120, price: 180, note: 'First two hours.' },
+        { id: 'emergency', name: 'Emergency callout', minutes: 90, price: 300, note: 'Out of hours.' }
+      ],
+      faqs: [
+        { q: 'How soon can you come out?', a: 'Usually within two working days, sooner for emergencies.', tags: ['how soon', 'when', 'quick', 'today', 'urgent'] },
+        { q: 'Do you charge for a quote?', a: 'No, quotes are free within ten miles.', tags: ['quote', 'free', 'estimate', 'charge'] }
+      ],
+      urgent: ['leak', 'flood', 'gas', 'no heating', 'no power', 'burst']
+    },
+    pro: {
+      label: 'Professional services',
+      industry: 'Professional services',
+      services: [
+        { id: 'consult', name: 'Initial consultation', minutes: 45, price: 0, note: 'Free, no obligation.' },
+        { id: 'standard', name: 'Standard engagement', minutes: 60, price: 250, note: 'Charged hourly.' }
+      ],
+      faqs: [
+        { q: 'Is the first meeting free?', a: 'Yes, the first consultation is free and there is no obligation.', tags: ['free', 'first', 'initial', 'consultation'] },
+        { q: 'Can you advise me now?', a: 'I am the front desk, so I cannot advise — but I can book you in with someone who can.', tags: ['advice', 'advise', 'should i', 'my case'] }
+      ],
+      urgent: ['deadline tomorrow', 'court tomorrow', 'served']
+    }
+  };
+
+  function boot() {
+    S.init();
+    paintTenants();
+    U.$$('.tab').forEach(function (b) {
+      b.addEventListener('click', function () { go(b.getAttribute('data-view')); });
+    });
+    U.$('#tenantSelect').addEventListener('change', function (e) {
+      root.Desk.leave();
+      S.setActive(e.target.value);
+    });
+    U.$('#addBusiness').addEventListener('click', wizard);
+
+    S.on(function (state, reason) {
+      if (reason === 'tenant' || reason === 'reset') {
+        paintTenants();
+        renderCurrent();
+      } else if (current === 'activity') {
+        root.Activity.render(U.$('#view-activity'));
+      }
+    });
+
+    root.document.addEventListener('keydown', function (e) {
+      var tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '1') go('desk');
+      if (e.key === '2') go('studio');
+      if (e.key === '3') go('activity');
+    });
+
+    renderCurrent();
+  }
+
+  function paintTenants() {
+    var sel = U.$('#tenantSelect');
+    var st = S.get();
+    sel.innerHTML = st.tenants.map(function (t) {
+      return '<option value="' + U.esc(t.id) + '"' + (t.id === st.activeId ? ' selected' : '') + '>' + U.esc(t.name) + '</option>';
+    }).join('');
+  }
+
+  function go(view) {
+    if (view === current) return;
+    if (current === 'desk') root.Desk.leave();
+    current = view;
+    U.$$('.tab').forEach(function (b) {
+      var on = b.getAttribute('data-view') === view;
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    ['desk', 'studio', 'activity'].forEach(function (v) { U.$('#view-' + v).hidden = v !== view; });
+    renderCurrent();
+  }
+
+  function renderCurrent() {
+    if (current === 'desk') root.Desk.render(U.$('#view-desk'));
+    else if (current === 'studio') root.Studio.render(U.$('#view-studio'));
+    else root.Activity.render(U.$('#view-activity'));
+  }
+
+  /* ---- new business wizard ------------------------------------------------ */
+  function wizard() {
+    var step = 0;
+    var draft = { name: '', preset: 'clinic', currency: 'USD', agentName: 'Alex', style: 'warm', pattern: 'weekdays' };
+    var close = U.modal(shell(), mount);
+
+    function shell() {
+      return '<div class="modal-head"><h2 style="font-size:19px">Stand up a front desk</h2>' +
+        '<p class="muted" style="font-size:13.5px;margin-top:4px">Four questions. You can change all of it afterwards.</p>' +
+        '<div class="steps">' + [0, 1, 2, 3].map(function (i) { return '<i class="' + (i <= step ? 'on' : '') + '"></i>'; }).join('') + '</div></div>' +
+        '<div class="modal-body" id="wizBody">' + body() + '</div>' +
+        '<div class="modal-foot">' +
+          (step > 0 ? '<button class="btn" id="wizBack" type="button">Back</button>' : '') +
+          '<button class="btn btn-primary" id="wizNext" type="button">' + (step === 3 ? 'Open the desk' : 'Continue') + '</button>' +
+        '</div>';
+    }
+
+    function body() {
+      if (step === 0) {
+        return '<div class="field"><label for="wName">What is the business called?</label>' +
+          '<input type="text" id="wName" value="' + U.esc(draft.name) + '" placeholder="Ardent Physio"></div>' +
+          '<div class="field"><label for="wCur">Currency</label><select class="ctl" id="wCur">' +
+            Object.keys(root.Agent.CURRENCY).map(function (c) {
+              return '<option value="' + c + '"' + (draft.currency === c ? ' selected' : '') + '>' + c + ' ' + root.Agent.CURRENCY[c] + '</option>';
+            }).join('') + '</select></div>';
+      }
+      if (step === 1) {
+        return '<div class="field"><label>What kind of business is it?</label>' +
+          '<p class="hint">This loads a starting set of services and answers. Edit them in Studio.</p></div>' +
+          '<div class="rowlist">' + Object.keys(PRESETS).map(function (k) {
+            return '<button class="starter" type="button" data-preset="' + k + '" style="' +
+              (draft.preset === k ? 'background:var(--brand-wash);border-color:var(--brand)' : '') + '">' +
+              '<b>' + U.esc(PRESETS[k].label) + '</b>' +
+              U.esc(PRESETS[k].services.map(function (s) { return s.name; }).join(' · ')) + '</button>';
+          }).join('') + '</div>';
+      }
+      if (step === 2) {
+        return '<div class="field"><label>When are you open?</label></div>' +
+          '<div class="rowlist">' + [
+            ['weekdays', 'Monday to Friday', '9am to 5pm'],
+            ['six', 'Monday to Saturday', '9am to 6pm'],
+            ['seven', 'Every day', '9am to 8pm']
+          ].map(function (o) {
+            return '<button class="starter" type="button" data-pattern="' + o[0] + '" style="' +
+              (draft.pattern === o[0] ? 'background:var(--brand-wash);border-color:var(--brand)' : '') + '">' +
+              '<b>' + o[1] + '</b>' + o[2] + '</button>';
+          }).join('') + '</div>' +
+          '<p class="hint">The agent answers around the clock either way — outside these hours it says you are closed, then books and takes messages as normal.</p>';
+      }
+      return '<div class="grid2">' +
+        '<div class="field"><label for="wAgent">What should the agent be called?</label>' +
+        '<input type="text" id="wAgent" value="' + U.esc(draft.agentName) + '"></div>' +
+        '<div class="field"><label for="wStyle">Manner</label><select class="ctl" id="wStyle">' +
+          ['warm', 'brisk', 'formal'].map(function (s) {
+            return '<option value="' + s + '"' + (draft.style === s ? ' selected' : '') + '>' +
+              s.charAt(0).toUpperCase() + s.slice(1) + '</option>';
+          }).join('') + '</select></div></div>' +
+        '<div class="card" style="background:var(--surface-2);box-shadow:none"><div class="card-body" style="padding:14px">' +
+          '<div class="eyebrow">They will hear</div>' +
+          '<p style="margin-top:6px;font-size:14.5px">' + U.esc(greetingFor(draft)) + '</p>' +
+        '</div></div>';
+    }
+
+    function greetingFor(d) {
+      var name = d.name || 'the business';
+      return d.style === 'formal'
+        ? 'Good day, ' + name + ', ' + d.agentName + ' speaking. How may I direct your enquiry?'
+        : d.style === 'brisk'
+          ? name + ', ' + d.agentName + ' here. What can I do for you?'
+          : 'Thanks for calling ' + name + ', this is ' + d.agentName + '. How can I help you today?';
+    }
+
+    function mount(box) {
+      function repaint() {
+        box.innerHTML = shell();
+        mount(box);
+        var first = box.querySelector('input, button[data-preset], button[data-pattern]');
+        if (first) first.focus();
+      }
+      var n = U.$('#wName', box);
+      if (n) n.addEventListener('input', function () { draft.name = n.value; });
+      var c = U.$('#wCur', box);
+      if (c) c.addEventListener('change', function () { draft.currency = c.value; });
+      U.$$('[data-preset]', box).forEach(function (b) {
+        b.addEventListener('click', function () { draft.preset = b.getAttribute('data-preset'); repaint(); });
+      });
+      U.$$('[data-pattern]', box).forEach(function (b) {
+        b.addEventListener('click', function () { draft.pattern = b.getAttribute('data-pattern'); repaint(); });
+      });
+      var a = U.$('#wAgent', box);
+      if (a) a.addEventListener('input', function () { draft.agentName = a.value; repaintPreview(); });
+      var s = U.$('#wStyle', box);
+      if (s) s.addEventListener('change', function () { draft.style = s.value; repaintPreview(); });
+      function repaintPreview() {
+        var p = box.querySelector('.card-body p');
+        if (p) p.textContent = greetingFor(draft);
+      }
+      var back = U.$('#wizBack', box);
+      if (back) back.addEventListener('click', function () { step--; repaint(); });
+      U.$('#wizNext', box).addEventListener('click', function () {
+        if (step === 0 && !draft.name.trim()) { U.toast('Give the business a name first', 'alert'); return; }
+        if (step < 3) { step++; repaint(); return; }
+        create();
+        close();
+      });
+    }
+
+    function create() {
+      var p = PRESETS[draft.preset];
+      var t = Seed.blank(draft.name.trim(), p.industry);
+      t.currency = draft.currency;
+      t.blurb = 'Set up here in the wizard.';
+      t.agent.name = draft.agentName.trim() || 'Alex';
+      t.agent.style = draft.style;
+      t.agent.greeting = greetingFor(draft);
+      t.services = JSON.parse(JSON.stringify(p.services));
+      t.faqs = JSON.parse(JSON.stringify(p.faqs));
+      t.urgent = {
+        keywords: p.urgent.slice(),
+        message: p.urgent.length ? 'That sounds like it cannot wait. I am flagging this now so someone comes back to you straight away.' : ''
+      };
+      t.contact.human = 'the team';
+      t.policies = { payment: 'Card or cash.', cancellation: '24 hours notice, please.' };
+      var h = draft.pattern === 'weekdays' ? Seed.weekdays('09:00', '17:00')
+        : draft.pattern === 'six'
+          ? { mon: ['09:00', '18:00'], tue: ['09:00', '18:00'], wed: ['09:00', '18:00'], thu: ['09:00', '18:00'], fri: ['09:00', '18:00'], sat: ['09:00', '18:00'], sun: null }
+          : { mon: ['09:00', '20:00'], tue: ['09:00', '20:00'], wed: ['09:00', '20:00'], thu: ['09:00', '20:00'], fri: ['09:00', '20:00'], sat: ['09:00', '20:00'], sun: ['09:00', '20:00'] };
+      t.hours = h;
+      root.Desk.leave();
+      S.addTenant(t);
+      go('desk');
+      U.toast(t.agent.name + ' is on the desk — say something', 'spark');
+    }
+  }
+
+  if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
