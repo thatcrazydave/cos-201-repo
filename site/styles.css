@@ -633,3 +633,14 @@ details.tableview[open] summary { margin-bottom: 10px; }
   font-family: var(--mono);
 }
 .dchip.on { background: var(--brand-wash); border-color: color-mix(in srgb, var(--brand) 40%, var(--rule)); color: var(--brand-text); }
+
+/* the ring closing in over the last beat of silence — the caller can see the
+   turn is about to pass back to the agent */
+.orb-close {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 2px solid var(--signal); pointer-events: none;
+  opacity: calc(var(--close, 0) * .95);
+  transform: scale(calc(1 - var(--close, 0) * .14));
+}
+.orb.closing .orb-ring { border-color: color-mix(in srgb, var(--signal) 45%, transparent); }
+@media (prefers-reduced-motion: reduce) { .orb-close { transition: none; } }

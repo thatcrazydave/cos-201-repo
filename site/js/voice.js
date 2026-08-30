@@ -1,14 +1,24 @@
-/* voice.js — the speaking and listening loop.
-   A call is: speak -> listen -> hand the transcript back -> speak again.
-   Recognition is paused while the agent talks, because otherwise it hears the
-   agent; the caller interrupts by tapping, which cuts the speech immediately.
-   Everything degrades: no speech engine still leaves a working typed call. */
+/* voice.js — turn taking.
+   A call alternates: the agent speaks, then the caller speaks, then the agent
+   answers. The hard part is knowing when the caller has finished, because the
+   browser will not reliably tell you. So this owns the decision:
+
+     - recognition runs continuously and never ends the turn by itself
+     - every interim word, and every frame of real speech from the microphone,
+       pushes an end-of-turn timer out
+     - when that timer runs down — a beat of silence after they were talking —
+       the turn is closed and handed to the agent
+     - tapping ends the turn immediately, and a hard cap stops a turn running away
+
+   Silence is measured against a noise floor learned from the caller's own room,
+   so a noisy line does not hold the turn open forever. */
 (function (root) {
   'use strict';
 
   var synth = root.speechSynthesis || null;
-  var Rec = root.SpeechRecognition || root.webkitSpeechRecognition || null;
   var voices = [];
+
+  function Rec() { return root.SpeechRecognition || root.webkitSpeechRecognition || null; }
 
   function refresh() { try { voices = synth ? synth.getVoices() : []; } catch (e) { voices = []; } }
   if (synth) { refresh(); try { synth.onvoiceschanged = refresh; } catch (e) { /* older engines */ } }
@@ -26,39 +36,56 @@
   }
 
   function probe() {
+    var R = Rec();
     return {
       speak: !!synth,
-      listen: !!Rec,
-      why: !Rec ? (root.chrome ? 'This browser has no speech recognition.' : 'Speech recognition needs Chrome or Edge.') : null
+      listen: !!R,
+      why: !R ? 'Speaking back needs Chrome or Edge — everything else still works.' : null
     };
   }
 
-  /* ---- microphone level, for the meter ---------------------------------- */
-  function Meter(onLevel) {
+  /* ---- microphone: level, and whether that level is actually speech ------- */
+  function Mic(onFrame) {
     var ctx = null, stream = null, raf = null, dead = false;
+    var floor = 0.04;              // learned from the room
+    this.ready = false;
+    var self = this;
+
     this.start = function () {
-      if (!root.navigator || !root.navigator.mediaDevices || !root.navigator.mediaDevices.getUserMedia) return;
-      root.navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
-        if (dead) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
-        stream = s;
-        var AC = root.AudioContext || root.webkitAudioContext;
-        if (!AC) return;
-        ctx = new AC();
-        var src = ctx.createMediaStreamSource(s);
-        var an = ctx.createAnalyser();
-        an.fftSize = 512;
-        src.connect(an);
-        var buf = new Uint8Array(an.frequencyBinCount);
-        (function tick() {
-          if (dead) return;
-          an.getByteTimeDomainData(buf);
-          var peak = 0;
-          for (var i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
-          onLevel(Math.min(1, peak / 48));
-          raf = root.requestAnimationFrame(tick);
-        })();
-      }).catch(function () { /* no permission: the meter simply stays flat */ });
+      var md = root.navigator && root.navigator.mediaDevices;
+      if (!md || !md.getUserMedia) return;
+      md.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+        .then(function (s) {
+          if (dead) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+          stream = s;
+          var AC = root.AudioContext || root.webkitAudioContext;
+          if (!AC) return;
+          ctx = new AC();
+          var src = ctx.createMediaStreamSource(s);
+          var an = ctx.createAnalyser();
+          an.fftSize = 512;
+          an.smoothingTimeConstant = 0.6;
+          src.connect(an);
+          var buf = new Uint8Array(an.frequencyBinCount);
+          self.ready = true;
+          (function tick() {
+            if (dead) return;
+            an.getByteTimeDomainData(buf);
+            var peak = 0;
+            for (var i = 0; i < buf.length; i++) {
+              var d = Math.abs(buf[i] - 128);
+              if (d > peak) peak = d;
+            }
+            var level = Math.min(1, peak / 48);
+            // quiet frames teach us what this room sounds like when nobody talks
+            if (level < floor + 0.05) floor = floor * 0.97 + level * 0.03;
+            onFrame(level, floor);
+            raf = root.requestAnimationFrame(tick);
+          })();
+        })
+        .catch(function () { /* no permission — recognition alone drives the turn */ });
     };
+
     this.stop = function () {
       dead = true;
       if (raf) root.cancelAnimationFrame(raf);
@@ -67,88 +94,189 @@
     };
   }
 
-  /* ---- one call --------------------------------------------------------- */
+  /* ---- one call ---------------------------------------------------------- */
   function Call(opts) {
+    var ENDPOINT_MS = opts.endpointMs || 1250;   // silence that ends a turn
+    var NO_SPEECH_MS = 9000;                     // nothing said at all
+    var MAX_TURN_MS = 22000;                     // one person cannot hold the floor forever
+    var BARGE_MS = 380;                          // sustained speech that cuts the agent off
+
     var self = this;
     var style = opts.style || 'warm';
-    var rec = null, recRunning = false, wantListen = false, closed = false;
-    var silence = null, nudged = false;
-    var meter = null;
+    var R = Rec();
+    var rec = null, recRunning = false, listening = false, closed = false;
+    var finals = '', interim = '', heardAnything = false;
+    var endpointAt = 0, endpointTimer = null, noSpeechTimer = null, maxTurnTimer = null, progressRaf = null;
+    var mic = null, speaking = false, loudFor = 0, lastFrame = 0, nudged = false;
 
     function state(s, extra) { if (opts.onState) opts.onState(s, extra); }
 
-    this.canListen = !!Rec;
+    this.canListen = !!R;
     this.canSpeak = !!synth;
 
     this.open = function () {
-      if (Rec) {
-        rec = new Rec();
-        rec.lang = opts.lang || 'en-GB';
-        rec.interimResults = true;
-        rec.continuous = false;
-        rec.maxAlternatives = 1;
-        rec.onresult = function (ev) {
-          var interim = '', final = '';
-          for (var i = ev.resultIndex; i < ev.results.length; i++) {
-            if (ev.results[i].isFinal) final += ev.results[i][0].transcript;
-            else interim += ev.results[i][0].transcript;
-          }
-          if (interim && opts.onPartial) opts.onPartial(interim.trim());
-          if (final.trim()) {
-            clearTimeout(silence);
-            nudged = false;
-            wantListen = false;
-            try { rec.stop(); } catch (e) { /* already stopping */ }
-            state('thinking');
-            if (opts.onHeard) opts.onHeard(final.trim());
-          }
-        };
-        rec.onerror = function (ev) {
-          var e = ev.error || 'error';
-          if (e === 'no-speech' || e === 'aborted') return;      // normal, keep the call up
-          wantListen = false;
-          if (opts.onError) opts.onError(e);
-        };
-        rec.onend = function () {
-          recRunning = false;
-          if (wantListen && !closed) startRec();                  // Chrome ends every utterance
-        };
-        meter = new Meter(function (l) { if (opts.onLevel) opts.onLevel(l); });
-        meter.start();
-      }
+      mic = new Mic(onFrame);
+      mic.start();
+      if (!R) return;
+      rec = new R();
+      rec.lang = opts.lang || 'en-GB';
+      rec.interimResults = true;
+      rec.continuous = true;            // we decide when the turn ends, not the browser
+      rec.maxAlternatives = 1;
+      rec.onresult = function (ev) {
+        var live = '';
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+          var chunk = ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) finals += (finals ? ' ' : '') + chunk.trim();
+          else live += chunk;
+        }
+        interim = live.trim();
+        var said = (finals + ' ' + interim).trim();
+        if (said) {
+          heardAnything = true;
+          if (opts.onPartial) opts.onPartial(said);
+          pushEndpoint();               // still talking — hold the turn open
+        }
+      };
+      rec.onerror = function (ev) {
+        var e = ev.error || 'error';
+        if (e === 'no-speech' || e === 'aborted') return;   // normal; the timers handle it
+        listening = false;
+        if (opts.onError) opts.onError(e);
+      };
+      rec.onend = function () {
+        recRunning = false;
+        if (listening && !closed) startRec();               // Chrome stops on its own; keep the floor open
+      };
     };
 
     function startRec() {
       if (!rec || recRunning || closed) return;
-      try { rec.start(); recRunning = true; state('listening'); }
-      catch (e) { /* start() while already starting — the onend handler retries */ }
+      try { rec.start(); recRunning = true; }
+      catch (e) { /* start() raced with a stop — onend restarts it */ }
     }
 
-    /* say something, then hand the floor back to the caller */
+    /* ---- the end-of-turn decision --------------------------------------- */
+    function pushEndpoint() {
+      if (!listening) return;
+      endpointAt = Date.now() + ENDPOINT_MS;
+      clearTimeout(endpointTimer);
+      endpointTimer = setTimeout(closeTurn, ENDPOINT_MS);
+    }
+
+    function onFrame(level, floor) {
+      if (opts.onLevel) opts.onLevel(level);
+      var now = Date.now();
+      var dt = lastFrame ? now - lastFrame : 16;
+      lastFrame = now;
+
+      if (speaking) {
+        // barge-in: the caller talks over the agent
+        if (opts.bargeIn !== false && level > floor + 0.26) {
+          loudFor += dt;
+          if (loudFor > BARGE_MS) { loudFor = 0; self.interrupt(); }
+        } else { loudFor = 0; }
+        return;
+      }
+      if (!listening) return;
+
+      if (level > floor + 0.11) {
+        loudFor += dt;
+        if (loudFor > 120) {            // a real utterance, not a click
+          heardAnything = true;
+          pushEndpoint();
+        }
+      } else {
+        loudFor = 0;
+      }
+    }
+
+    function tickProgress() {
+      if (!listening || closed) return;
+      if (opts.onClosing) {
+        var left = endpointAt - Date.now();
+        opts.onClosing(heardAnything && left > 0 && left < ENDPOINT_MS ? 1 - left / ENDPOINT_MS : 0);
+      }
+      progressRaf = root.requestAnimationFrame(tickProgress);
+    }
+
+    function closeTurn() {
+      if (!listening || closed) return;
+      var said = (finals + ' ' + interim).trim();
+      stopListening();
+      if (said) {
+        nudged = false;
+        state('thinking');
+        if (opts.onHeard) opts.onHeard(said);
+      } else if (opts.onNothingHeard) {
+        opts.onNothingHeard();          // they made a noise but no words came back
+      } else {
+        beginTurn();
+      }
+    }
+
+    function stopListening() {
+      listening = false;
+      clearTimeout(endpointTimer);
+      clearTimeout(noSpeechTimer);
+      clearTimeout(maxTurnTimer);
+      if (progressRaf) root.cancelAnimationFrame(progressRaf);
+      if (opts.onClosing) opts.onClosing(0);
+      try { if (rec) rec.stop(); } catch (e) { /* not running */ }
+    }
+
+    /* hand the floor to the caller */
+    function beginTurn() {
+      if (closed) return;
+      finals = ''; interim = ''; heardAnything = false; loudFor = 0;
+      if (!R) { state('waiting'); return; }
+      listening = true;
+      startRec();
+      state('listening');
+      endpointAt = 0;
+      clearTimeout(noSpeechTimer);
+      noSpeechTimer = setTimeout(function () {
+        if (!listening || heardAnything) return;
+        if (!nudged && opts.onSilence) { nudged = true; opts.onSilence(); }
+        else if (opts.onTimeout) opts.onTimeout();
+      }, NO_SPEECH_MS);
+      clearTimeout(maxTurnTimer);
+      maxTurnTimer = setTimeout(function () { if (listening) closeTurn(); }, MAX_TURN_MS);
+      if (progressRaf) root.cancelAnimationFrame(progressRaf);
+      tickProgress();
+    }
+    this.listen = beginTurn;
+
+    /* the caller taps to say they are done */
+    this.finishTurn = function () {
+      if (!listening) return false;
+      clearTimeout(endpointTimer);
+      closeTurn();
+      return true;
+    };
+
+    /* ---- speaking -------------------------------------------------------- */
     this.say = function (text, thenListen, onDone) {
+      stopListening();
+      speaking = true;
+      loudFor = 0;
       state('speaking', text);
-      var next = function () {
+      var finished = false;
+      function next() {
+        if (finished) return;
+        finished = true;
+        speaking = false;
+        clearTimeout(guard);
+        clearInterval(keep);
         if (closed) return;
         if (onDone) onDone();
-        if (thenListen && rec) {
-          wantListen = true;
-          startRec();
-          armSilence();
-        } else {
-          /* no recogniser, or the caller is not expected to answer yet —
-             either way the call is still up, so never fall back to idle */
-          state('waiting');
-        }
-      };
-      if (!synth || !text) { setTimeout(next, 120); return; }
-      /* Some engines (headless, muted, or a tab that lost audio focus) never
-         fire onend. The call must not hang on that, so whichever lands first
-         moves things on. */
-      var done = false;
-      var once = function () { if (done) return; done = true; clearTimeout(guard); clearInterval(keep); next(); };
-      var estimate = Math.min(24000, 900 + String(text).length * 62);
-      var guard = setTimeout(once, estimate);
+        if (thenListen) beginTurn(); else state('waiting');
+      }
       var keep = null;
+      /* Some engines (headless, muted, a tab that lost audio focus) never fire
+         onend. The call must not hang on that, so whichever lands first wins. */
+      var guard = setTimeout(next, Math.min(24000, 900 + String(text || '').length * 62));
+      if (!synth || !text) { clearTimeout(guard); guard = setTimeout(next, 120); return; }
       try {
         synth.cancel();
         var u = new SpeechSynthesisUtterance(String(text));
@@ -156,47 +284,35 @@
         if (v) u.voice = v;
         u.rate = style === 'brisk' ? 1.12 : style === 'formal' ? 0.97 : 1.03;
         u.pitch = style === 'formal' ? 0.95 : 1.02;
-        u.onend = once;
-        u.onerror = once;
+        u.onend = next;
+        u.onerror = next;
         synth.speak(u);
-        // Chrome cuts long utterances off unless it is nudged
-        keep = setInterval(function () {
+        keep = setInterval(function () {                 // Chrome truncates long utterances
           if (!synth.speaking) { clearInterval(keep); return; }
           try { synth.pause(); synth.resume(); } catch (e) { clearInterval(keep); }
         }, 9000);
-      } catch (e) { once(); }
+      } catch (e) { next(); }
     };
 
-    /* the caller talks over the agent */
+    /* cut the agent off and hand the floor over immediately */
     this.interrupt = function () {
       try { if (synth) synth.cancel(); } catch (e) { /* nothing playing */ }
-      if (rec) { wantListen = true; startRec(); armSilence(); }
-      else state('waiting');
+      speaking = false;
+      if (opts.onBargeIn) opts.onBargeIn();
+      beginTurn();
     };
 
-    this.hush = function () {
-      wantListen = false;
-      clearTimeout(silence);
-      try { if (rec) rec.stop(); } catch (e) { /* not running */ }
-      state('waiting');
-    };
-
-    function armSilence() {
-      clearTimeout(silence);
-      silence = setTimeout(function () {
-        if (closed || !wantListen) return;
-        if (!nudged && opts.onSilence) { nudged = true; opts.onSilence(); }
-        else if (opts.onTimeout) opts.onTimeout();
-      }, nudged ? 14000 : 12000);
-    }
+    this.hush = function () { stopListening(); state('waiting'); };
+    this.isListening = function () { return listening; };
+    this.isSpeaking = function () { return speaking; };
 
     this.close = function () {
       closed = true;
-      wantListen = false;
-      clearTimeout(silence);
+      stopListening();
+      speaking = false;
       try { if (synth) synth.cancel(); } catch (e) { /* nothing playing */ }
       try { if (rec) rec.abort(); } catch (e) { /* not running */ }
-      if (meter) meter.stop();
+      if (mic) mic.stop();
       state('ended');
     };
   }

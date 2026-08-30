@@ -23,12 +23,27 @@ Three more businesses run alongside it — a dental practice, a London family la
 firm and a Lagos barbershop — so the operator console has a real fleet to report
 on, with different hours, currencies, manner and rules.
 
-## The call is voice
+## The call is voice, and it takes turns
 
-Tap the orb and the agent speaks. You answer out loud; it listens, thinks, and
-replies. The ring tracks your microphone level, tapping mid-sentence cuts the
-agent off, and everything it says is rewritten for speech first — prices become
-"420 dollars", not "$420".
+Tap the orb and the agent speaks. When it finishes, the floor passes to you —
+the stage says *your turn, go ahead* and shows your words as they land. Stop
+talking and it answers. That last part is the whole trick, and the browser will
+not do it for you, so Switchboard decides for itself:
+
+- recognition runs continuously and never ends a turn on its own
+- every word heard, and every frame of real speech from the microphone, pushes
+  an end-of-turn timer back out — so a pause mid-sentence does not cut you off
+- when that timer runs down, a beat of silence after you were talking, the turn
+  closes and the agent answers
+- silence is judged against a noise floor learned from your own room, so a noisy
+  line cannot hold the turn open forever
+- tapping the orb ends your turn immediately, and a hard cap stops a turn running away
+- talk over the agent and it stops and listens
+
+The pause length is a setting per business — quick, natural or patient — because
+a barbershop wants it snappier than a law firm. The ring closes in over that last
+beat so you can see the turn about to pass back. Everything the agent says is
+rewritten for speech first: prices become "420 dollars", not "$420".
 
 Where a browser has no speech recognition, or the microphone is blocked, the same
 call runs from a **sample call** — the agent still speaks every line aloud — and
@@ -125,13 +140,16 @@ tools/
 ```sh
 node site/build.js            # rebuild dist/
 node tools/agent-test.js      # 27 checks — scripted calls  (--verbose to read them)
-node tools/browser-test.js    # 35 checks in a real browser (--shots for screenshots)
+node tools/browser-test.js    # 45 checks in a real browser (--shots for screenshots)
 ```
 
 The conversation tests assert on what the agent actually says, so rephrasing a
 reply fails the suite until the test is updated with it. The browser suite pins
 the clock to a Tuesday mid-morning so the roster is on shift and results do not
-drift with the time of day.
+drift with the time of day — except the turn-taking checks, which run on a real
+clock because they are about elapsed silence. Those drive a stand-in speech
+recogniser, so the rules can be tested exactly: emit words, pause mid-sentence,
+go quiet, and assert what happens.
 
 ## Notes
 

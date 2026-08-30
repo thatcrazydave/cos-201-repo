@@ -118,6 +118,14 @@
           }).join('') + '</select><span class="hint">Sets the wording and the speaking voice.</span></div>' +
       '</div>' +
       '<div style="height:14px"></div>' +
+      '<div class="field" style="max-width:340px"><label for="f_endp">Pause before it answers</label>' +
+      '<select class="ctl" id="f_endp" data-bind="agent.endpointMs">' +
+        [['800', 'Quick — 0.8s, for short calls'], ['1250', 'Natural — 1.25s (default)'], ['2000', 'Patient — 2s, for callers who think aloud']]
+          .map(function (o) {
+            return '<option value="' + o[0] + '"' + (String(x.agent.endpointMs || 1250) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') +
+      '</select><span class="hint">How long a caller can go quiet mid-sentence before the agent takes its turn.</span></div>' +
+      '<div style="height:14px"></div>' +
       area('Opening line', 'agent.greeting', x.agent.greeting, 'Leave empty and one is generated from the business name.') +
       '<div style="height:14px"></div>' +
       '<div class="grid2">' +

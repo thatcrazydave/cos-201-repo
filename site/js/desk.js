@@ -6,7 +6,7 @@
   var U = root.UI, S = root.Store, A = root.Agent, V = root.Voice, Seed = root.Seed;
 
   var session = null, call = null, channel = 'voice';
-  var live = false, busy = false, state = 'idle';
+  var live = false, busy = false, state = 'idle', missedAudio = 0;
   var outcomes = [], simQueue = [], simName = null;
   var t0 = 0, ticker = null, host = null;
 
@@ -120,7 +120,8 @@
       '</div>' +
       '<div class="stage" id="stage">' +
         '<button class="orb" id="orb" type="button" aria-label="Start the call">' +
-          '<span class="orb-ring"></span><span class="orb-core">' + U.icon('phone') + '</span>' +
+          '<span class="orb-ring"></span><span class="orb-close"></span>' +
+          '<span class="orb-core">' + U.icon('phone') + '</span>' +
         '</button>' +
         '<div class="stage-state" id="stageState">Ready to take a call</div>' +
         '<div class="caption" id="caption">Tap to call ' + U.esc(t.agent.name) + '. It answers out loud, you answer back.</div>' +
@@ -174,9 +175,8 @@
 
   function orbTap() {
     if (!live) { startCall(); return; }
-    if (state === 'speaking') { call.interrupt(); return; }
-    if (state === 'listening') { call.hush(); return; }
-    call.interrupt();
+    if (call.isListening()) { call.finishTurn(); return; }   // "I'm done — your turn"
+    call.interrupt();                                        // cut in, or take the floor back
   }
 
   /* ---- the call --------------------------------------------------------- */
@@ -199,16 +199,39 @@
       ' · ' + U.dayStamp(Date.now()) + ' ' + U.clock(Date.now()) + (simName ? ' · sample: ' + simName : ''));
     U.$('#callSub').textContent = channel === 'voice' ? 'on the line' : channel === 'sms' ? 'over SMS' : 'in the widget';
 
+    missedAudio = 0;
     call = V.call({
       style: t.agent.style,
+      endpointMs: parseInt(t.agent.endpointMs, 10) || 1250,
       onState: setState,
       onPartial: function (txt) { setCaption(txt, 'caller'); },
-      onHeard: function (txt) { hear(txt); },
+      onHeard: function (txt) { missedAudio = 0; hear(txt); },
       onLevel: function (l) {
         var orb = U.$('#orb');
         if (orb) orb.style.setProperty('--lvl', String(0.9 + l * 0.55));
       },
-      onSilence: function () { sayOut('Are you still there?', true); },
+      /* the ring closes in over the last beat of silence, so the caller can
+         see the turn is about to pass back */
+      onClosing: function (f) {
+        var orb = U.$('#orb');
+        if (!orb) return;
+        orb.style.setProperty('--close', String(f));
+        if (f > 0.02) orb.classList.add('closing'); else orb.classList.remove('closing');
+      },
+      onBargeIn: function () { sys('You cut in'); },
+      onNothingHeard: function () {
+        missedAudio++;
+        var line = missedAudio > 1
+          ? 'I am still not catching that. Type it below and I will pick it up from there.'
+          : 'Sorry, I did not catch that. Say it again for me?';
+        bubble('agent', line);
+        sayOut(line, missedAudio <= 1);
+      },
+      onSilence: function () {
+        var line = 'Are you still there?';
+        bubble('agent', line);
+        sayOut(line, true);
+      },
       onTimeout: function () { hangUp('No answer — call ended'); }
     });
     call.open();
@@ -293,6 +316,7 @@
     box.style.height = 'auto';
     if (!live) { startCall(); setTimeout(function () { hear(v); }, 700); return; }
     if (call) call.hush();
+    missedAudio = 0;
     hear(v);
   }
 
@@ -374,22 +398,27 @@
     orb.className = 'orb ' + state;
     var text = {
       idle: 'Ready to take a call',
-      listening: 'Listening…',
+      listening: 'Your turn — go ahead',
       thinking: 'Thinking…',
       speaking: t.agent.name + ' is speaking',
-      waiting: 'Your turn — type or tap to talk',
+      waiting: cap.listen ? 'Your turn — tap to talk' : 'Your turn — type below',
       transferring: 'Putting you through…',
       ended: 'Call ended'
     }[state] || '';
     lab.textContent = text;
     orb.setAttribute('aria-label', live ? (state === 'speaking' ? 'Interrupt' : 'Talk') : 'Start the call');
     var msg = '';
-    if (!live) msg = cap.listen ? 'Your browser can hear you. It will ask for the microphone once.' : (cap.why || '') + ' Play a sample call, or type.';
-    else if (state === 'listening') msg = 'Tap the circle to stop listening.';
-    else if (state === 'speaking') msg = 'Tap the circle to cut in.';
+    if (!live) msg = cap.listen ? 'It answers out loud and listens back. The microphone is asked for once.' : (cap.why || '') + ' Play a sample call, or type.';
+    else if (state === 'listening') msg = 'Stop talking and it answers. Or tap to send now.';
+    else if (state === 'speaking') msg = 'Talk over it, or tap, to cut in.';
+    else if (state === 'thinking') msg = '';
     else if (state === 'waiting') msg = cap.listen ? 'Tap the circle when you are ready to speak.' : 'Type your reply below.';
     hint.textContent = msg;
     if (state === 'idle' || state === 'ended') setCaption('Tap to call ' + t.agent.name + '. It answers out loud, you answer back.', null);
+    if (state === 'listening') {
+      var c = U.$('#caption');
+      if (c && (!c.textContent || !c.classList.contains('from-caller'))) setCaption('Go ahead…', 'caller');
+    }
   }
 
   function setCaption(text, who) {
@@ -421,6 +450,7 @@
     U.$$('.chip', h).forEach(function (b) {
       b.addEventListener('click', function () {
         if (call) call.hush();
+        missedAudio = 0;
         hear(b.textContent);
       });
     });

@@ -31,14 +31,38 @@ function ok(name, cond, extra) {
   // Without this the suite behaves differently depending on when it is run.
   const WHEN = new Date(2026, 8, 1, 10, 30);
 
-  async function open(scheme) {
+  /* A stand-in for the browser's speech recogniser, so the turn-taking rules
+     can be driven exactly: emit words, then go quiet, and assert what happens. */
+  const FAKE_REC = `
+    window.__speech = { emit: null, started: 0, stopped: 0 };
+    function FakeRecognition() { this.lang = ''; this.continuous = false; this.interimResults = false; }
+    FakeRecognition.prototype.start = function () {
+      window.__speech.started++;
+      var self = this;
+      window.__speech.emit = function (text, isFinal) {
+        if (!self.onresult) return;
+        self.onresult({ resultIndex: 0, results: [{ 0: { transcript: text }, isFinal: !!isFinal }] });
+      };
+    };
+    FakeRecognition.prototype.stop = function () { window.__speech.stopped++; if (this.onend) this.onend(); };
+    FakeRecognition.prototype.abort = function () { window.__speech.stopped++; };
+    window.SpeechRecognition = FakeRecognition;
+    // no real microphone in here; recognition alone drives the turn
+    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = function () { return Promise.reject(new Error('no mic')); };
+  `;
+
+  async function open(scheme, o) {
+    o = o || {};
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: scheme || 'light' });
     const page = await ctx.newPage();
     const errors = [];
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-    try { await page.clock.setFixedTime(WHEN); }
-    catch (e) { console.log('  (no clock control in this Playwright build — times will vary)'); }
+    if (!o.realClock) {
+      try { await page.clock.setFixedTime(WHEN); }
+      catch (e) { console.log('  (no clock control in this Playwright build — times will vary)'); }
+    }
+    if (o.fakeRec) await page.addInitScript(FAKE_REC);
     await serveFonts(page);
     await page.goto(FILE);
     await page.waitForSelector('.desk', { timeout: 10000 });
@@ -184,6 +208,78 @@ function ok(name, cond, extra) {
 
   const real = errors.filter(e => !/Failed to load resource/.test(e));
   ok('no page errors', real.length === 0, real.join('\n       '));
+
+  // ---- turn taking -----------------------------------------------------
+  // Real clock here: these assertions are about elapsed silence.
+  {
+    const v = await open('light', { fakeRec: true, realClock: true });
+    const vp = v.page;
+    const agentCount = () => vp.$$eval('.bubble.agent .txt', ns => ns.length);
+    const lastAgent = () => vp.$$eval('.bubble.agent .txt', ns => ns.length ? ns[ns.length - 1].textContent : '');
+    const emit = (t, f) => vp.evaluate(([t, f]) => window.__speech.emit(t, f), [t, f]);
+
+    await vp.click('#orb');
+    await vp.waitForSelector('.bubble.agent', { timeout: 8000 });
+    await vp.waitForFunction(() => document.querySelector('#stageState').textContent.includes('go ahead'), null, { timeout: 12000 });
+    ok('after speaking, the floor passes to the caller', true);
+
+    // mid-sentence pauses must not end the turn
+    const before = await agentCount();
+    await emit('hi I need to book', false);
+    await vp.waitForTimeout(700);
+    await emit('hi I need to book my car in for', false);
+    await vp.waitForTimeout(700);
+    await emit('hi I need to book my car in for a full service', false);
+    await vp.waitForTimeout(700);
+    ok('a pause mid-sentence does not cut the caller off', (await agentCount()) === before);
+    ok('what is being said shows live', /full service/.test(await vp.textContent('#caption')));
+
+    // stop talking, and it answers on its own
+    await vp.waitForFunction(n => document.querySelectorAll('.bubble.agent .txt').length > n, before, { timeout: 6000 });
+    const reply = await lastAgent();
+    ok('going quiet ends the turn and the agent answers', /can do|which works|what day/i.test(reply), reply);
+    ok('the whole sentence was captured, not a fragment',
+      /full service/.test(await vp.$$eval('.bubble.caller .txt', ns => ns[ns.length - 1].textContent)));
+
+    // it hands the floor straight back
+    await vp.waitForFunction(() => document.querySelector('#stageState').textContent.includes('go ahead'), null, { timeout: 14000 });
+    ok('the floor comes back to the caller for the next turn', true);
+
+    // tapping ends the turn immediately rather than waiting out the silence
+    const before2 = await agentCount();
+    await emit('thursday morning please', false);
+    await vp.waitForTimeout(120);
+    const t0 = Date.now();
+    await vp.click('#orb');
+    await vp.waitForFunction(n => document.querySelectorAll('.bubble.agent .txt').length > n, before2, { timeout: 6000 });
+    ok('tapping sends the turn straight away', Date.now() - t0 < 1200, (Date.now() - t0) + 'ms');
+
+    // noise with no words asks for a repeat instead of hanging
+    await vp.waitForFunction(() => document.querySelector('#stageState').textContent.includes('go ahead'), null, { timeout: 14000 });
+    const before3 = await agentCount();
+    await vp.click('#orb');
+    await vp.waitForFunction(n => document.querySelectorAll('.bubble.agent .txt').length > n, before3, { timeout: 6000 });
+    ok('an empty turn asks for a repeat', /did not catch/i.test(await lastAgent()), await lastAgent());
+
+    // the pause is tunable per business
+    await vp.click('[data-view="studio"]');
+    await vp.waitForSelector('#f_endp', { timeout: 6000 });
+    await vp.selectOption('#f_endp', '800');
+    await vp.click('[data-view="desk"]');
+    await vp.waitForTimeout(300);
+    await vp.click('#orb');
+    await vp.waitForFunction(() => document.querySelector('#stageState').textContent.includes('go ahead'), null, { timeout: 12000 });
+    const before4 = await agentCount();
+    await emit('what are your opening hours', false);
+    const tq = Date.now();
+    await vp.waitForFunction(n => document.querySelectorAll('.bubble.agent .txt').length > n, before4, { timeout: 6000 });
+    const quick = Date.now() - tq;
+    ok('a shorter pause makes it answer sooner', quick < 1400, quick + 'ms on the 0.8s setting');
+
+    const vErrors = v.errors.filter(e => !/Failed to load resource/.test(e));
+    ok('no page errors during a spoken call', vErrors.length === 0, vErrors.join('\n       '));
+    await v.ctx.close();
+  }
 
   // ---- screenshots -----------------------------------------------------
   if (WANT_SHOTS) {
