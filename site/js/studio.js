@@ -12,14 +12,25 @@
     ['hours', 'Opening hours'],
     ['services', 'Services'],
     ['knowledge', 'Knowledge'],
+    ['team', 'Your team'],
     ['rules', 'Policies & rules'],
     ['launch', 'Go live']
   ];
 
   function t() { return S.tenant(); }
 
-  function render(el) {
+  function render(el, jumpTo, prefill) {
     host = el || host;
+    if (jumpTo) section = jumpTo;
+    if (prefill) {
+      var x = t();
+      var already = x.faqs.filter(function (f) { return f.q.toLowerCase() === String(prefill).toLowerCase(); })[0];
+      if (!already) {
+        x.faqs.unshift({ q: String(prefill), a: '', tags: String(prefill).toLowerCase().split(/\s+/).filter(function (w) { return w.length > 3; }).slice(0, 4), fresh: true });
+        S.touch('faqs');
+        U.toast('Added the question — now write the answer', 'spark');
+      }
+    }
     host.innerHTML =
       '<div class="studio">' +
         '<nav class="studio-nav" aria-label="Studio sections">' +
@@ -43,8 +54,9 @@
     var el = U.$('#panes');
     el.innerHTML = tryStrip() + ({
       agent: agentPane, business: businessPane, hours: hoursPane,
-      services: servicesPane, knowledge: knowledgePane, rules: rulesPane, launch: launchPane
-    }[section])();
+      services: servicesPane, knowledge: knowledgePane, team: teamPane,
+      rules: rulesPane, launch: launchPane
+    }[section] || agentPane)();
     bindTry();
     bind();
   }
@@ -186,6 +198,31 @@
       body + '<button class="btn btn-sm" id="addFaq" type="button" style="margin-top:12px">' + U.icon('plus') + 'Add an answer</button>');
   }
 
+  function teamPane() {
+    var x = t();
+    var roster = x.staff || [];
+    var body = roster.length ? '<div class="rowlist">' + roster.map(function (m, i) {
+      return '<div class="rowitem">' +
+        '<div class="top">' +
+          '<input type="text" class="grow" data-staff="' + i + '" data-k="name" value="' + U.esc(m.name) + '" aria-label="Name">' +
+          '<input type="text" style="width:150px" data-staff="' + i + '" data-k="role" value="' + U.esc(m.role || '') + '" placeholder="Role" aria-label="Role">' +
+          '<input type="text" style="width:78px" data-staff="' + i + '" data-k="ext" value="' + U.esc(m.ext || '') + '" placeholder="Ext" aria-label="Extension">' +
+          '<button class="btn btn-sm btn-danger" data-del-staff="' + i + '" type="button" aria-label="Remove ' + U.esc(m.name) + '">' + U.icon('trash') + '</button>' +
+        '</div>' +
+        '<input type="text" data-staff="' + i + '" data-k="skills" value="' + U.esc((m.skills || []).join(', ')) +
+          '" placeholder="What they handle — booking, complaint, parts, technical, manager" aria-label="Handles">' +
+        '<div class="daypick">' + ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(function (d) {
+          var on = (m.onDuty || []).indexOf(d) !== -1;
+          return '<button type="button" class="dchip' + (on ? ' on' : '') + '" data-duty="' + i + '" data-day="' + d + '" aria-pressed="' + on + '">' +
+            Seed.DAY_LABEL[d].slice(0, 3) + '</button>';
+        }).join('') + '</div>' +
+      '</div>';
+    }).join('') + '</div>' : '<p class="empty">Nobody listed yet. Add at least one person so the agent has somewhere to put callers through to.</p>';
+    return card('Who callers get put through to', roster.length + ' on the roster',
+      body + '<button class="btn btn-sm" id="addStaff" type="button" style="margin-top:12px">' + U.icon('plus') + 'Add someone</button>' +
+      '<p class="hint" style="margin-top:10px">The agent picks whoever handles the topic and is on shift. If nobody is, it takes a number and books a callback instead of leaving the caller hanging.</p>');
+  }
+
   function rulesPane() {
     var x = t();
     return card('Policies', null,
@@ -299,6 +336,38 @@
         S.touch('faqs'); paint();
       });
     });
+    U.$$('[data-staff]', host).forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var i = +inp.getAttribute('data-staff'), k = inp.getAttribute('data-k');
+        if (k === 'skills') x.staff[i].skills = inp.value.split(',').map(function (v) { return v.trim().toLowerCase(); }).filter(Boolean);
+        else x.staff[i][k] = inp.value;
+        S.touch('staff');
+      });
+    });
+    U.$$('[data-duty]', host).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = +b.getAttribute('data-duty'), d = b.getAttribute('data-day');
+        var m = x.staff[i];
+        m.onDuty = m.onDuty || [];
+        var at = m.onDuty.indexOf(d);
+        if (at === -1) m.onDuty.push(d); else m.onDuty.splice(at, 1);
+        S.touch('staff');
+        paint();
+      });
+    });
+    U.$$('[data-del-staff]', host).forEach(function (b) {
+      b.addEventListener('click', function () {
+        x.staff.splice(+b.getAttribute('data-del-staff'), 1);
+        S.touch('staff'); paint();
+      });
+    });
+    var addStaff = U.$('#addStaff');
+    if (addStaff) addStaff.addEventListener('click', function () {
+      x.staff = x.staff || [];
+      x.staff.push({ id: 'p' + Date.now().toString(36), name: 'New colleague', role: 'Reception', ext: '', skills: ['general'], onDuty: ['mon', 'tue', 'wed', 'thu', 'fri'] });
+      S.touch('staff'); paint();
+    });
+
     var addFaq = U.$('#addFaq');
     if (addFaq) addFaq.addEventListener('click', function () {
       x.faqs.push({ q: 'A question callers ask', a: 'The answer you want given.', tags: [] });

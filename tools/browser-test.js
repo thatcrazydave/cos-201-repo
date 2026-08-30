@@ -1,5 +1,6 @@
 /* tools/browser-test.js — drives the built page in Chromium and shoots screens.
-   node tools/browser-test.js [--shots] */
+   node tools/browser-test.js [--shots]
+   FONT_DIR=<dir> serves Google Fonts from disk when the sandbox cannot reach it. */
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
@@ -7,147 +8,180 @@ const fs = require('fs');
 const FILE = 'file://' + path.resolve(__dirname, '..', 'dist', 'switchboard.html');
 const SHOT_DIR = path.resolve(__dirname, '..', 'dist', 'shots');
 const WANT_SHOTS = process.argv.includes('--shots');
+const FONT_DIR = process.env.FONT_DIR;
 
 let pass = 0, fail = 0;
 function ok(name, cond, extra) {
   if (cond) { pass++; console.log('\x1b[32m  ok  \x1b[0m' + name); }
-  else { fail++; console.log('\x1b[31m FAIL \x1b[0m' + name + (extra ? '\n       ' + extra : '')); }
+  else { fail++; console.log('\x1b[31m FAIL \x1b[0m' + name + (extra ? '\n       ' + String(extra).slice(0, 300) : '')); }
 }
 
 (async () => {
-  const browser = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
-    args: ['--proxy-server=' + (process.env.HTTPS_PROXY || '').replace(/^https?:\/\//, 'http://')]
-  });
+  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
 
-  // Google Fonts is unreachable from this sandbox's browser, so serve the same
-  // files from disk when FONT_DIR is set. Screenshots then show the real faces.
-  const FONT_DIR = process.env.FONT_DIR;
   async function serveFonts(page) {
     if (!FONT_DIR) return;
-    await page.route('https://fonts.googleapis.com/**', route =>
-      route.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(FONT_DIR, 'fonts.css'), 'utf8') }));
-    await page.route('**/f*.woff2', route => {
-      const name = route.request().url().split('/').pop();
-      route.fulfill({ contentType: 'font/woff2', body: fs.readFileSync(path.join(FONT_DIR, name)) });
-    });
+    await page.route('https://fonts.googleapis.com/**', r =>
+      r.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(FONT_DIR, 'fonts.css'), 'utf8') }));
+    await page.route('**/f*.woff2', r =>
+      r.fulfill({ contentType: 'font/woff2', body: fs.readFileSync(path.join(FONT_DIR, r.request().url().split('/').pop())) }));
   }
 
+  // Tuesday mid-morning, so every business is open and the roster is on shift.
+  // Without this the suite behaves differently depending on when it is run.
+  const WHEN = new Date(2026, 8, 1, 10, 30);
+
   async function open(scheme) {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 980 }, colorScheme: scheme || 'light' });
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: scheme || 'light' });
     const page = await ctx.newPage();
-    await serveFonts(page);
     const errors = [];
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    try { await page.clock.setFixedTime(WHEN); }
+    catch (e) { console.log('  (no clock control in this Playwright build — times will vary)'); }
+    await serveFonts(page);
     await page.goto(FILE);
     await page.waitForSelector('.desk', { timeout: 10000 });
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(500);
     return { ctx, page, errors };
   }
 
-  async function say(page, text) {
-    await page.fill('#say', text);
-    await page.click('#send');
-    await page.waitForFunction(() => !document.querySelector('#typing'), null, { timeout: 8000 });
+  const agentLines = page => page.$$eval('.bubble.agent .txt', ns => ns.map(n => n.textContent));
+
+  // wait until the agent has produced one more line than before
+  async function settle(page, before, timeout = 15000) {
+    await page.waitForFunction(
+      n => document.querySelectorAll('.bubble.agent .txt').length > n,
+      before, { timeout });
     await page.waitForTimeout(120);
-    const bubbles = await page.$$eval('.bubble.agent .txt', ns => ns.map(n => n.textContent));
-    return bubbles[bubbles.length - 1] || '';
+    const lines = await agentLines(page);
+    return lines[lines.length - 1];
   }
 
-  // ---- functional pass -------------------------------------------------
+  async function say(page, text) {
+    const before = (await agentLines(page)).length;
+    await page.fill('#say', text);
+    await page.click('#send');
+    return settle(page, before);
+  }
+
   let { ctx, page, errors } = await open('light');
 
-  ok('page renders the desk', await page.isVisible('.call'));
+  // ---- the call is voice-first ----------------------------------------
+  ok('opens on the flagship business', (await page.textContent('.biz-name')).includes('Meridian'));
+  ok('shows the voice stage, not a chat box', await page.isVisible('#orb'));
+  ok('lists who callers can be put through to', (await page.$$('.rmember')).length >= 4);
+
+  await page.click('#orb');
+  await page.waitForSelector('.bubble.agent', { timeout: 8000 });
   const greeting = await page.textContent('.bubble.agent .txt');
-  ok('agent greets on connect', /Brightleaf/.test(greeting), greeting);
+  ok('tapping the orb starts the call', /Meridian Auto Care/.test(greeting), greeting);
+  ok('the call timer runs', await page.isVisible('#callTimer'));
 
-  let r = await say(page, 'do you take delta dental insurance?');
-  ok('answers from the knowledge base', /Delta Dental/i.test(r), r);
-  ok('trace panel shows the reasoning', (await page.$$('.trace-item')).length > 0);
-  const src = await page.textContent('.trace-item');
-  ok('trace names its source', /Knowledge base/.test(src), src);
+  // ---- looking a job up, then authorising it ---------------------------
+  let r = await say(page, 'hi, I am chasing my van, the plate is 6TRB819');
+  ok('looks a live job up by plate', /waiting on you|coil pack|go-ahead/i.test(r), r);
+  r = await say(page, 'yes go ahead with it');
+  ok('authorises the work without a human', /authorised|crack on/i.test(r), r);
+  ok('the authorisation is recorded as an outcome', await page.isVisible('.out-book'));
 
-  r = await say(page, 'can i book a cleaning tomorrow at 2pm, my name is Sara Okafor, 07700 900123');
-  ok('fills every slot from one sentence',
-    /Shall I lock that in|So that is|nearest I have|Any good/i.test(r), r);
-  const slots = await page.$$eval('.slot.done', ns => ns.length);
-  ok('slot checklist fills in', slots >= 4, 'filled ' + slots);
+  // ---- knowledge -------------------------------------------------------
+  r = await say(page, 'will servicing with you void my warranty?');
+  ok('answers from the business knowledge base', /warranty stands|stamp the book/i.test(r), r);
+  ok('the trace shows where the answer came from', /Knowledge base/.test(await page.textContent('.trace-item')));
 
-  r = await say(page, 'yes please');
-  if (!/Done\./.test(r)) r = await say(page, 'yes please');   // once to take the offered slot, once to confirm
-  ok('confirms the booking', /Done\./.test(r), r);
-  ok('booking shows as an outcome', await page.isVisible('.out-book'));
+  // ---- the hand-off ----------------------------------------------------
+  r = await say(page, 'can I speak to a real person please');
+  ok('offers to help once before handing over', /sort that out for you right here/i.test(r), r);
+  r = await say(page, 'no I want an actual person');
+  ok('hands over when the caller insists', /putting you through|stay on the line/i.test(r), r);
+  await page.waitForSelector('#handover', { timeout: 6000 });
+  ok('the transfer screen names the person', /Dana|Priya|Marcus/.test(await page.textContent('.ho-name')));
+  await page.waitForSelector('#hoCard:not([hidden])', { timeout: 8000 });
+  const hand = await page.textContent('#hoCard');
+  ok('the human is handed a summary of the call', /Caller|Reason/.test(hand) && /person/i.test(hand), hand);
+  await page.click('#hoDone');
+  await page.waitForTimeout(300);
 
-  r = await say(page, 'actually can i speak to a person');
-  ok('hands off to a human', /Dana|put you through|closed/i.test(r), r);
+  // ---- a scripted call runs end to end ---------------------------------
+  await page.click('[data-sample="book"]');
+  await page.waitForFunction(() => {
+    const t = document.querySelector('#tape');
+    return t && /Done\./i.test(t.textContent);
+  }, null, { timeout: 40000 });
+  ok('a sample call books an appointment on its own', await page.isVisible('.out-book'));
 
-  // channel switch restarts the session
-  await page.click('[data-chan="sms"]');
-  await page.waitForTimeout(400);
-  ok('switching channel starts a fresh thread', (await page.$$('.bubble.agent')).length === 1);
-
-  // ---- activity --------------------------------------------------------
+  // ---- business dashboard ---------------------------------------------
   await page.click('[data-view="activity"]');
-  await page.waitForSelector('.kpis', { timeout: 5000 });
-  ok('dashboard shows the numbers', (await page.$$('.kpi')).length === 6);
+  await page.waitForSelector('#view-activity .hero-n', { timeout: 6000 });
+  const rate = parseInt(await page.textContent('#view-activity .hero-n'), 10);
+  ok('containment leads the business dashboard', rate >= 60 && rate <= 100, 'read ' + rate);
+  ok('it is measured against the 85% target', /target/i.test(await page.textContent('.target-legend')));
+  ok('shows why calls needed a person', (await page.$$('.reason')).length > 0);
   ok('calls-a-day chart drawn', (await page.$$('#chDays svg rect')).length > 10);
-  ok('hour-of-day chart drawn', await page.isVisible('#chHours svg'));
-  ok('the live booking reached the diary', /Sara Okafor/.test(await page.textContent('.card:has(#chDays)')) || /Sara Okafor/.test(await page.content()));
-  const convoRows = await page.$$('.convo-row');
-  ok('conversations are logged', convoRows.length > 0);
-  await convoRows[0].click();
-  await page.waitForTimeout(250);
-  ok('a transcript opens', await page.isVisible('.transcript') || /no transcript stored/.test(await page.content()));
-
-  // chart tooltip
-  await page.click('[data-view="activity"]');
+  ok('the live booking reached the diary', /Ruth Mbeki/.test(await page.content()));
   const hit = await page.$('#chDays .hit');
   if (hit) { await hit.hover(); await page.waitForTimeout(200); }
   ok('chart tooltip appears on hover', await page.isVisible('#tipDays.on'));
 
-  // ---- studio ----------------------------------------------------------
-  await page.click('[data-view="studio"]');
-  await page.waitForSelector('.studio', { timeout: 5000 });
-  await page.fill('#f_agent\\.name', 'Marguerite');
-  await page.fill('#tryQ', 'where are you and where do I park');
+  // gap -> studio round trip
+  const gapBtn = await page.$('[data-answer]');
+  ok('unanswered questions are listed', !!gapBtn);
+  if (gapBtn) {
+    await gapBtn.click();
+    await page.waitForSelector('.studio', { timeout: 6000 });
+    await page.waitForTimeout(250);
+    ok('answering a gap opens Studio with the question in place',
+      (await page.$$('[data-faq]')).length > 0 && /knowledge/i.test(await page.getAttribute('.snav[aria-current="true"]', 'data-sec')));
+  }
+
+  // ---- studio team -----------------------------------------------------
+  await page.click('.snav[data-sec="team"]');
+  await page.waitForTimeout(250);
+  ok('the team roster is editable', (await page.$$('[data-del-staff]')).length >= 4);
+  await page.click('#addStaff');
+  await page.waitForTimeout(200);
+  ok('a colleague can be added', (await page.$$('[data-del-staff]')).length >= 5);
+
+  await page.click('.snav[data-sec="agent"]');
+  await page.waitForTimeout(200);
+  await page.fill('#tryQ', 'do you do collection and delivery');
   await page.click('#tryGo');
   await page.waitForTimeout(250);
-  const ans = await page.textContent('#tryA');
-  ok('studio answers a test question', /Alder/.test(ans), ans);
+  ok('studio can test a question against the settings', /ten miles|collect/i.test(await page.textContent('#tryA')));
 
-  await page.click('.snav[data-sec="services"]');
-  await page.waitForTimeout(200);
-  await page.click('#addSvc');
-  await page.waitForTimeout(200);
-  ok('a service can be added', (await page.$$('[data-del-svc]')).length === 6);
-
-  await page.click('[data-view="desk"]');
-  await page.waitForTimeout(500);
-  const g2 = await page.textContent('.call-who .n');
-  ok('studio edits reach the desk', g2 === 'Marguerite', g2);
+  // ---- operator console ------------------------------------------------
+  await page.click('[data-view="operator"]');
+  const OP = '#view-operator ';
+  await page.waitForSelector(OP + '.acct-row', { timeout: 6000 });
+  ok('operations console shows the fleet', (await page.$$(OP + '.kpi')).length === 6);
+  const fleetPill = await page.textContent(OP + '.page-head .pill');
+  ok('fleet containment is reported', /Fleet containment \d+%/.test(fleetPill), fleetPill);
+  ok('every account is listed', (await page.$$(OP + '.acct-row')).length >= 4);
+  ok('containment-by-business chart drawn', (await page.$$(OP + '.charts svg rect')).length >= 4);
+  ok('plan usage is shown per account', (await page.$$(OP + '.usebar')).length >= 4);
+  await page.click(OP + '.acct-row');
+  await page.waitForSelector('#view-activity .hero-n', { timeout: 6000 });
+  ok('clicking an account opens that business', await page.isVisible('#view-activity .hero-n'));
 
   // ---- wizard ----------------------------------------------------------
   await page.click('#addBusiness');
   await page.waitForSelector('.modal', { timeout: 4000 });
   await page.fill('#wName', 'Ardent Physio');
-  await page.click('#wizNext');
-  await page.waitForTimeout(150);
+  await page.click('#wizNext'); await page.waitForTimeout(150);
   await page.click('[data-preset="clinic"]');
-  await page.click('#wizNext');
-  await page.waitForTimeout(150);
+  await page.click('#wizNext'); await page.waitForTimeout(150);
   await page.click('[data-pattern="six"]');
-  await page.click('#wizNext');
-  await page.waitForTimeout(150);
+  await page.click('#wizNext'); await page.waitForTimeout(150);
   await page.fill('#wAgent', 'Nia');
   await page.click('#wizNext');
-  await page.waitForTimeout(700);
-  const who = await page.textContent('.call-who .n');
-  ok('wizard stands up a new business', who === 'Nia', who);
+  await page.waitForTimeout(600);
+  ok('wizard stands up a new business', (await page.textContent('.call-who .n')) === 'Nia');
+  await page.click('#orb');
+  await page.waitForSelector('.bubble.agent', { timeout: 8000 });
   r = await say(page, 'how much is a routine appointment');
-  ok('the new business can answer immediately', /90/.test(r), r);
+  ok('the new business answers immediately', /90/.test(r), r);
 
-  // font requests fail in this sandbox; only page-level errors matter
   const real = errors.filter(e => !/Failed to load resource/.test(e));
   ok('no page errors', real.length === 0, real.join('\n       '));
 
@@ -156,17 +190,33 @@ function ok(name, cond, extra) {
     fs.mkdirSync(SHOT_DIR, { recursive: true });
     for (const scheme of ['light', 'dark']) {
       const s = await open(scheme);
-      await s.page.fill('#say', 'hi, can I book a cleaning for thursday afternoon?');
-      await s.page.click('#send');
-      await s.page.waitForFunction(() => !document.querySelector('#typing'), null, { timeout: 8000 });
-      await s.page.waitForTimeout(400);
+      await s.page.click('[data-sample="status"]');
+      await s.page.waitForFunction(() => {
+        const t = document.querySelector('#tape');
+        return t && /waiting on you|coil pack/i.test(t.textContent);
+      }, null, { timeout: 30000 });
+      await s.page.waitForTimeout(500);
       await s.page.screenshot({ path: path.join(SHOT_DIR, 'desk-' + scheme + '.png') });
+
+      // the hand-off screen
+      const s2 = await open(scheme);
+      await s2.page.click('[data-sample="angry"]');
+      await s2.page.waitForSelector('#hoCard:not([hidden])', { timeout: 40000 });
+      await s2.page.waitForTimeout(400);
+      await s2.page.screenshot({ path: path.join(SHOT_DIR, 'handover-' + scheme + '.png') });
+      await s2.ctx.close();
+
       await s.page.click('[data-view="activity"]');
-      await s.page.waitForSelector('.kpis');
+      await s.page.waitForSelector('.hero-n');
       await s.page.waitForTimeout(400);
-      await s.page.screenshot({ path: path.join(SHOT_DIR, 'activity-' + scheme + '.png'), fullPage: false });
+      await s.page.screenshot({ path: path.join(SHOT_DIR, 'business-' + scheme + '.png') });
+      await s.page.click('[data-view="operator"]');
+      await s.page.waitForSelector('.acct-row');
+      await s.page.waitForTimeout(400);
+      await s.page.screenshot({ path: path.join(SHOT_DIR, 'operations-' + scheme + '.png') });
       await s.page.click('[data-view="studio"]');
       await s.page.waitForSelector('.studio');
+      await s.page.click('.snav[data-sec="team"]');
       await s.page.waitForTimeout(300);
       await s.page.screenshot({ path: path.join(SHOT_DIR, 'studio-' + scheme + '.png') });
       await s.ctx.close();

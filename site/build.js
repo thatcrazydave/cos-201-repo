@@ -7,7 +7,7 @@ var path = require('path');
 
 var SITE = path.join(__dirname);
 var OUT = path.join(__dirname, '..', 'dist');
-var ORDER = ['seed.js', 'agent.js', 'store.js', 'voice.js', 'ui.js', 'desk.js', 'studio.js', 'activity.js', 'app.js'];
+var ORDER = ['seed.js', 'agent.js', 'store.js', 'voice.js', 'ui.js', 'desk.js', 'studio.js', 'activity.js', 'operator.js', 'app.js'];
 
 var html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
 var css = fs.readFileSync(path.join(SITE, 'styles.css'), 'utf8');

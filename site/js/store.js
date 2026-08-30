@@ -25,7 +25,10 @@
       conversations: conversations,
       messages: [],
       escalations: [],
-      settings: { voice: false, showTrace: true }
+      transfers: [],
+      callbacks: [],
+      gaps: [],
+      settings: { voice: true, showTrace: true }
     };
   }
 
@@ -94,6 +97,34 @@
       state.messages.unshift(m);
       emit('message');
     },
+    addTransfer: function (rec) {
+      rec.id = 't' + Date.now().toString(36);
+      rec.tenantId = state.activeId;
+      rec.at = Date.now();
+      state.transfers.unshift(rec);
+      emit('transfer');
+    },
+    addCallback: function (rec) {
+      rec.id = 'cb' + Date.now().toString(36);
+      rec.tenantId = state.activeId;
+      rec.at = Date.now();
+      rec.done = false;
+      state.callbacks.unshift(rec);
+      emit('callback');
+    },
+    /* every question the agent could not answer, counted — this is the list
+       that closes the gap between today's containment and the target */
+    addGap: function (question) {
+      var key = String(question).trim().toLowerCase();
+      if (key.length < 4) return;
+      var row = null;
+      for (var i = 0; i < state.gaps.length; i++) {
+        if (state.gaps[i].tenantId === state.activeId && state.gaps[i].key === key) row = state.gaps[i];
+      }
+      if (row) { row.n++; row.at = Date.now(); }
+      else state.gaps.push({ tenantId: state.activeId, key: key, q: String(question).trim(), n: 1, at: Date.now() });
+      emit('gap');
+    },
     addEscalation: function (e) {
       e.id = 'e' + Date.now().toString(36);
       e.tenantId = state.activeId;
@@ -103,6 +134,16 @@
     },
     messages: function () { return state.messages.filter(function (m) { return m.tenantId === state.activeId; }); },
     escalations: function () { return state.escalations.filter(function (e) { return e.tenantId === state.activeId; }); },
+    transfers: function (id) { return state.transfers.filter(function (t) { return t.tenantId === (id || state.activeId); }); },
+    callbacks: function (id) { return state.callbacks.filter(function (c) { return c.tenantId === (id || state.activeId); }); },
+    gaps: function (id) {
+      var tid = id || state.activeId;
+      var t = null;
+      for (var i = 0; i < state.tenants.length; i++) if (state.tenants[i].id === tid) t = state.tenants[i];
+      var seeded = (t && t.gaps ? t.gaps : []).map(function (g) { return { q: g.q, n: g.n, seeded: true }; });
+      var live = state.gaps.filter(function (g) { return g.tenantId === tid; }).map(function (g) { return { q: g.q, n: g.n, at: g.at }; });
+      return live.concat(seeded).sort(function (a, b) { return b.n - a.n; });
+    },
 
     /* fold a finished live session into the record the dashboard reads */
     archive: function (session, outcome) {
@@ -118,8 +159,9 @@
         intent: session.intent || 'unknown',
         turns: session.turns.length,
         seconds: Math.max(20, Math.round((last - session.startedAt) / 1000)),
-        resolved: !session.escalated,
+        contained: !session.escalated,
         escalated: !!session.escalated,
+        escalationReason: outcome && outcome.escalationReason ? outcome.escalationReason : (session.escalated ? 'Handed to a person during the call' : null),
         booked: !!(outcome && outcome.booked),
         transcript: session.turns.map(function (t) { return { who: t.who, text: t.text, trace: t.trace || null }; }),
         live: true
@@ -139,6 +181,8 @@
       var recent = convos.filter(function (c) { return c.startedAt >= since; });
       var handled = recent.length;
       var escalated = recent.filter(function (c) { return c.escalated; }).length;
+      var reasons = {};
+      recent.forEach(function (c) { if (c.escalated && c.escalationReason) reasons[c.escalationReason] = (reasons[c.escalationReason] || 0) + 1; });
       var booked = recent.filter(function (c) { return c.booked; }).length;
       var afterHours = recent.filter(function (c) {
         var d = new Date(c.startedAt);
@@ -165,13 +209,58 @@
         escalated: escalated,
         booked: booked,
         afterHours: afterHours,
-        deflection: handled ? Math.round(((handled - escalated) / handled) * 100) : 0,
+        containment: handled ? Math.round(((handled - escalated) / handled) * 100) : 0,
+        reasons: Object.keys(reasons).map(function (k) { return { reason: k, n: reasons[k] }; })
+          .sort(function (a, b) { return b.n - a.n; }),
         avgSeconds: handled ? Math.round(secs / handled) : 0,
         revenue: api.bookings().filter(function (b) { return b.at >= now.getTime(); })
           .reduce(function (a, b) { return a + (b.price || 0); }, 0),
         days: Object.keys(byDay).map(function (k) { return byDay[k]; }),
         intents: intents,
         byHour: byHour
+      };
+    },
+    /* the whole estate, for whoever runs the platform */
+    fleet: function (now) {
+      now = now || new Date();
+      var since = now.getTime() - 14 * 86400000;
+      var rows = state.tenants.map(function (t) {
+        var convos = state.conversations.filter(function (c) { return c.tenantId === t.id && c.startedAt >= since; });
+        var esc = convos.filter(function (c) { return c.escalated; }).length;
+        var secs = convos.reduce(function (a, c) { return a + c.seconds; }, 0);
+        var minutes = Math.round(secs / 60);
+        var plan = t.plan || { tier: 'Starter', minutes: 600, rate: 0.18 };
+        var containment = convos.length ? Math.round(((convos.length - esc) / convos.length) * 100) : 0;
+        var gapCount = api.gaps(t.id).reduce(function (a, g) { return a + g.n; }, 0);
+        return {
+          id: t.id,
+          name: t.name,
+          industry: t.industry,
+          agent: t.agent.name,
+          calls: convos.length,
+          escalated: esc,
+          containment: containment,
+          minutes: minutes,
+          plan: plan,
+          usage: plan.minutes ? Math.round((minutes / plan.minutes) * 100) : 0,
+          spend: Math.round(minutes * plan.rate),
+          gaps: gapCount,
+          bookings: convos.filter(function (c) { return c.booked; }).length,
+          health: containment >= 85 ? 'good' : containment >= 75 ? 'watch' : 'poor',
+          custom: !!t.custom
+        };
+      });
+      var calls = rows.reduce(function (a, r) { return a + r.calls; }, 0);
+      var esc = rows.reduce(function (a, r) { return a + r.escalated; }, 0);
+      return {
+        rows: rows.sort(function (a, b) { return b.calls - a.calls; }),
+        calls: calls,
+        escalated: esc,
+        containment: calls ? Math.round(((calls - esc) / calls) * 100) : 0,
+        minutes: rows.reduce(function (a, r) { return a + r.minutes; }, 0),
+        revenue: rows.reduce(function (a, r) { return a + r.spend; }, 0),
+        bookings: rows.reduce(function (a, r) { return a + r.bookings; }, 0),
+        atRisk: rows.filter(function (r) { return r.health !== 'good'; })
       };
     },
     reset: function () { state = fresh(); emit('reset'); }

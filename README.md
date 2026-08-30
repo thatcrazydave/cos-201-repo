@@ -1,64 +1,102 @@
 # Switchboard
 
-An AI front desk that any business can set up and hand its phone to. A caller
-talks to it — by phone, web chat or SMS — and it answers from that business's own
-services, hours and knowledge, books the appointment, quotes the price, takes the
-message, or fetches a person when it should. Everything it does lands on a
-dashboard, and every turn shows its working.
+A voice AI front desk for small businesses. Someone rings; the agent answers out
+loud, listens, and deals with what they actually want — books the work, quotes a
+price, looks a job up, takes a message — and when it should stop trying, it puts
+them through to a named person with a summary of everything said so far.
+
+It is built to hold **85% of calls without a human**, and it reports honestly on
+whether it is doing that.
 
 Open `dist/switchboard.html` in a browser. No build, no server, no keys.
 
-## What is in it
+## The demo company
 
-**Front desk** — a live call. Pick the channel, talk to the agent, and watch the
-right-hand column explain each turn: the intent it settled on and how confident it
-was, the entities it heard, which slots are still missing, which piece of the
-business's knowledge it answered from, and what it did. Bookings, messages and
-hand-offs appear as they happen. The agent can speak out loud, and take
-microphone input, where the browser allows it.
+**Meridian Auto Care** — a Sacramento service centre with eight bays. It is set
+up end to end: four staff with extensions, skills and shift patterns, seven
+priced services, ten answers to the questions it actually gets, escalation
+rules, and four live jobs in the workshop. The agent, *Vale*, is linked to all of
+it, which is why it can say "the coil pack failed, we need your go-ahead on $268"
+instead of "let me take a message".
 
-**Studio** — everything the agent knows, editable: who it is and how it talks,
-the business details, opening hours, services and prices, the answers to questions
-you actually get asked, your policies, and the words that mean *stop and fetch a
-human*. Changes apply to the very next turn. A test box at the top of every pane
-runs a question against the settings without leaving the page.
+Three more businesses run alongside it — a dental practice, a London family law
+firm and a Lagos barbershop — so the operator console has a real fleet to report
+on, with different hours, currencies, manner and rules.
 
-**Activity** — what the desk did. Calls answered, how many finished without a
-person, how many arrived while you were shut, bookings taken and their value,
-average call length. Charts for volume by day, what people call about, and when
-calls actually arrive against when you are open. Then the diary, the messages
-waiting, and every conversation with its transcript.
+## The call is voice
 
-**Add a business** — a four-step wizard that stands up a new front desk from an
-industry preset, with starter services and answers. Three demo businesses ship
-with it: a dental practice, a family law firm and a barbershop, each with
-different hours, currency, manner and escalation rules.
+Tap the orb and the agent speaks. You answer out loud; it listens, thinks, and
+replies. The ring tracks your microphone level, tapping mid-sentence cuts the
+agent off, and everything it says is rewritten for speech first — prices become
+"420 dollars", not "$420".
+
+Where a browser has no speech recognition, or the microphone is blocked, the same
+call runs from a **sample call** — the agent still speaks every line aloud — and
+typing always works as a fallback. Nothing about the demo depends on a permission
+being granted.
+
+## Handing over to a person
+
+The point is not to trap anyone. Ask for a human and the agent makes **one**
+offer to help, names who it would transfer you to, and puts you through the
+moment you say no. It goes straight through, with no offer at all, when:
+
+- the caller raises a complaint or wants a refund
+- an escalation keyword fires (brakes gone, smoke, stranded)
+- the caller sounds frustrated twice
+- two questions in a row fall outside the knowledge base
+
+It picks **who** by matching the topic to each person's skills and shift — parts
+questions to the parts desk, complaints to the service manager — and if nobody is
+free or the shop is shut, it takes a number and books a callback rather than
+leaving anyone hanging.
+
+Whoever picks up gets a card first: who is calling, their number, what it is
+about, the job reference, what has been collected, their mood, and their last
+words verbatim. Nobody has to start again.
+
+## Two dashboards
+
+**Business** — for the shop. Containment leads: what share of callers got what
+they needed without anyone picking up, measured against the 85% target. Then
+where the calls went, when they arrived against opening hours, **why** the ones
+that needed a person needed one, and the questions the agent could not answer —
+each with a button that opens Studio with that question ready to answer. Plus the
+diary, what is waiting on the team, and every transcript.
+
+**Operations** — for whoever runs the platform. Every business on one screen:
+containment against target, call volume, minutes against plan, spend, and open
+knowledge gaps. Accounts below target are called out with how many points short
+they are and what is causing it. Click any account to drop into its dashboard.
+
+**Studio** — everything the agent knows, editable, applying on the very next
+turn: manner and greeting, hours, services and prices, the answers, the team it
+can transfer to and when each of them is on, and the words that mean *stop and
+fetch someone*. Every pane has a test box.
 
 ## How the agent works
 
-There is no model call. It is a deterministic pipeline, which is why the trace can
-be honest about what happened:
+No model call. A deterministic pipeline, which is what lets the trace beside the
+call be honest about what happened:
 
-1. **Escalation first.** Words the business marked as urgent are matched before
-   anything else and route straight to a person.
-2. **Classify.** Intents are scored against keyword sets, with multi-word phrases
-   weighted higher than single words — `"how much"` beats a stray `"appointment"`.
-3. **Retrieve.** The business's own questions and answers are scored against the
-   utterance by tag and token overlap. A strong knowledge match beats the intent.
-4. **Extract.** Dates (`thursday afternoon`, `the 5th`, `in two weeks`), times
-   (`half past three`, `5pm`, `first thing`), services, names, phone numbers and
-   emails come out of free text.
-5. **Fill slots.** Booking collects service, day, time, name and number in any
-   order, from one sentence or six. Changing the subject mid-booking is allowed —
-   the flow resumes afterwards.
-6. **Schedule for real.** Slots are checked against opening hours *and* the
-   existing diary. If the time is gone, or you are closed that day, it offers the
-   nearest three that actually work.
-7. **Act.** Bookings, cancellations, messages and transfers are written to the
-   store and show up on the dashboard.
+1. **Safety and escalation rules** match first and route straight to a person.
+2. **Frustration guard** — two signs of annoyance and it stops trying to be clever.
+3. **Intent scoring**, with multi-word phrases weighted above single words, so
+   "how much" beats a stray "appointment".
+4. **Knowledge retrieval** over the business's own answers; a strong match
+   outranks the intent.
+5. **Extraction** — dates (`thursday morning`, `the 5th`, `in two weeks`), times
+   (`half past three`, `first thing`), services, names, numbers, licence plates
+   and job references.
+6. **Slot filling** in any order, from one sentence or six, surviving a change of
+   subject mid-booking.
+7. **Real scheduling** against opening hours *and* the existing diary, offering
+   the nearest three slots that genuinely work.
+8. **Acting** — bookings, cancellations, authorisations, messages, callbacks and
+   transfers, all written to the store and visible on the dashboards.
 
-Everything is keyed to the tenant, so a barbershop and a law firm behave
-differently because their data differs, not because of special cases in the code.
+Behaviour is keyed entirely to the tenant, so a barbershop and a law firm differ
+because their data differs, not because of special cases in the code.
 
 ## Layout
 
@@ -66,14 +104,15 @@ differently because their data differs, not because of special cases in the code
 site/
   index.html          shell
   styles.css          design tokens, both themes, responsive
-  js/seed.js          demo businesses, seeded history and diary
-  js/agent.js         the dialogue engine — classify, extract, schedule, act
-  js/store.js         state, persistence, derived dashboard numbers
-  js/voice.js         speech in and out, both optional
+  js/seed.js          the businesses, staff, live jobs, seeded history
+  js/agent.js         the dialogue engine — route, retrieve, schedule, hand over
+  js/voice.js         the speak/listen loop, level meter, interruption
+  js/store.js         state, persistence, containment and fleet maths
   js/ui.js            DOM helpers, icons, toasts, modals
-  js/desk.js          the live call
-  js/studio.js        the configuration panes
-  js/activity.js      dashboard and charts
+  js/desk.js          the call, the sample calls, the transfer screen
+  js/studio.js        configuration, including the team roster
+  js/activity.js      the business dashboard
+  js/operator.js      the platform operations console
   js/app.js           routing, tenant switching, onboarding wizard
   build.js            inlines the above into dist/
 tools/
@@ -85,17 +124,25 @@ tools/
 
 ```sh
 node site/build.js            # rebuild dist/
-node tools/agent-test.js      # 15 scripted conversations   (--verbose to read them)
-node tools/browser-test.js    # 24 checks in a real browser  (--shots for screenshots)
+node tools/agent-test.js      # 27 checks — scripted calls  (--verbose to read them)
+node tools/browser-test.js    # 35 checks in a real browser (--shots for screenshots)
 ```
 
 The conversation tests assert on what the agent actually says, so rephrasing a
-reply fails the suite until the test is updated with it.
+reply fails the suite until the test is updated with it. The browser suite pins
+the clock to a Tuesday mid-morning so the roster is on shift and results do not
+drift with the time of day.
 
 ## Notes
 
-- State lives in `localStorage` under `switchboard.v1`, per browser. Private mode
-  falls back to memory.
-- Light and dark are both designed; the chart palette was validated for contrast
-  and colour-vision separation in each mode separately.
-- Speech uses the Web Speech API where present and degrades to typing where not.
+- State persists in `localStorage` under `switchboard.v1`, per browser, falling
+  back to memory in private mode.
+- Speech uses the Web Speech API. A watchdog moves the call on if an engine never
+  reports that it finished speaking, which is what happens in headless browsers
+  and muted tabs.
+- Containment in the seeded data sits at 85% across the fleet, and individual
+  businesses sit above and below it. It is a measured number with a target line,
+  not a promise.
+- Light and dark are designed separately. The chart palette was validated for
+  lightness, chroma, colour-vision separation and contrast against each mode's
+  own surface.

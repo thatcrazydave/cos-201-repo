@@ -1,109 +1,156 @@
-/* desk.js — the front desk: a live call, and a running account of how the
-   agent reached every answer. */
+/* desk.js — the call. Voice first: the agent speaks, the caller speaks back,
+   and when it should stop trying it puts them through to a named person with a
+   summary of everything said so far. Typing is the fallback, never the point. */
 (function (root) {
   'use strict';
-  var U = root.UI, S = root.Store, A = root.Agent, V = root.Voice;
-  var session = null, channel = 'phone', ticking = null, busy = false, listening = false;
-  var outcomes = [];
-  var host = null;
+  var U = root.UI, S = root.Store, A = root.Agent, V = root.Voice, Seed = root.Seed;
+
+  var session = null, call = null, channel = 'voice';
+  var live = false, busy = false, state = 'idle';
+  var outcomes = [], simQueue = [], simName = null;
+  var t0 = 0, ticker = null, host = null;
 
   function tenant() { return S.tenant(); }
+  var cap = V.probe();
 
-  function statusPill() {
-    var t = tenant();
-    var open = A.isOpenNow(t, new Date());
-    return open
-      ? '<span class="pill pill-live"><i class="dot"></i>Open now</span>'
-      : '<span class="pill pill-shut"><i class="dot"></i>Closed &middot; Switchboard still answering</span>';
+  /* ---- sample callers, for when there is no microphone ------------------- */
+  var SAMPLES = {
+    meridian: [
+      { id: 'book', label: 'Booking a service', sub: 'Slots, name, number, confirmed',
+        lines: ['Hi, I need to book my car in for a full service', 'Thursday morning if you have it', 'The first one is fine', 'My name is Ruth Mbeki', '916 555 0143', 'Yes please, book it'] },
+      { id: 'status', label: 'Chasing a job', sub: 'Looked up, then authorised',
+        lines: ['Hi, I am chasing my van, the plate is 6TRB819', 'Yes, go ahead with it', 'No that is everything, thanks'] },
+      { id: 'angry', label: 'Angry caller, handed over', sub: 'No deflection, straight to Dana',
+        lines: ['I want to make a complaint about the work you did', '916 555 0155'] },
+      { id: 'human', label: 'Asks for a person', sub: 'One offer to help, then transferred',
+        lines: ['Can I speak to a human please', 'No, I want an actual person'] }
+    ],
+    brightleaf: [
+      { id: 'book', label: 'Booking a cleaning', sub: 'Slots, name, number, confirmed',
+        lines: ['Hi, can I book a cleaning', 'Thursday afternoon', 'The first one', 'It is Amara Obi', '415 555 0164', 'Yes please'] },
+      { id: 'faq', label: 'Nervous caller', sub: 'Answered from the practice’s own words',
+        lines: ['I am really scared, does a filling hurt', 'Do you take Delta Dental', 'No that is all, thank you'] }
+    ],
+    marrow: [
+      { id: 'faq', label: 'Cost of a divorce', sub: 'Quoted, then booked in',
+        lines: ['How much does a divorce cost', 'Is the first meeting free', 'Yes, book me in'] }
+    ],
+    fadelab: [
+      { id: 'book', label: 'Quick booking', sub: 'Two turns, done',
+        lines: ['Book me a skin fade Friday at 5pm, name is Dave, 08031234567', 'Yes'] }
+    ]
+  };
+  function samples() {
+    return SAMPLES[tenant().id] || [{
+      id: 'generic', label: 'A typical call', sub: 'Hours, then a booking',
+      lines: ['What are your opening hours', tenant().services.length ? 'Can I book a ' + tenant().services[0].name.toLowerCase() : 'Can I book in', 'Tomorrow morning']
+    }];
   }
 
-  function starters() {
-    var t = tenant();
-    var list = [];
-    if (t.services.length) list.push({ label: 'Make a booking', say: 'Hi, can I book a ' + t.services[0].name.toLowerCase() + ' for tomorrow afternoon?' });
-    if (t.services.length > 1) list.push({ label: 'Ask a price', say: 'How much is a ' + t.services[1].name.toLowerCase() + '?' });
-    list.push({ label: 'Check the hours', say: 'Are you open right now?' });
-    if (t.faqs.length) list.push({ label: 'Ask a real question', say: t.faqs[0].q });
-    if (t.urgent && t.urgent.keywords.length) list.push({ label: 'Something urgent', say: 'I think it is ' + t.urgent.keywords[0] + ', can someone see me today?' });
-    list.push({ label: 'Ask for a human', say: 'Can I speak to a real person please?' });
-    return list;
-  }
-
+  /* ---- shell ------------------------------------------------------------ */
   function render(el) {
     host = el || host;
     var t = tenant();
+    var open = A.isOpenNow(t, new Date());
     host.innerHTML =
       '<div class="desk">' +
-        '<div class="side">' +
-          '<div class="card biz-card"><div class="card-body">' +
-            '<div class="biz-name">' + U.esc(t.name) + '</div>' +
-            '<div class="biz-industry">' + U.esc(t.industry) + '</div>' +
-            '<div style="margin-top:11px">' + statusPill() + '</div>' +
-            '<div class="biz-meta">' +
-              (t.contact.phone ? '<div>' + U.icon('phone') + '<span>' + U.esc(t.contact.phone) + '</span></div>' : '') +
-              (t.contact.address ? '<div>' + U.icon('pin') + '<span>' + U.esc(t.contact.address) + '</span></div>' : '') +
-              '<div>' + U.icon('clock') + '<span>' + U.esc(A.hoursSentence(t)) + '</span></div>' +
-            '</div>' +
-          '</div></div>' +
-
-          '<div class="card"><div class="card-head"><h3>Reach the desk on</h3></div><div class="card-body" style="padding-top:14px">' +
-            '<div class="channels" role="group" aria-label="Channel">' +
-              chanBtn('phone', 'Phone', 'phone') + chanBtn('chat', 'Web chat', 'chat') + chanBtn('sms', 'SMS', 'sms') +
-            '</div>' +
-            '<label class="switch" style="margin-top:13px">' +
-              '<input type="checkbox" id="voiceToggle"' + (S.get().settings.voice ? ' checked' : '') + (V.canSpeak() ? '' : ' disabled') + '>' +
-              '<span class="track"></span><span>' + (V.canSpeak() ? 'Agent speaks out loud' : 'Speech not available here') + '</span>' +
-            '</label>' +
-          '</div></div>' +
-
-          '<div class="card"><div class="card-head"><h3>Try saying</h3></div><div class="card-body" style="padding-top:14px">' +
-            '<div class="starters">' +
-              starters().map(function (s) {
-                return '<button class="starter" type="button" data-say="' + U.esc(s.say) + '"><b>' + U.esc(s.label) + '</b>' + U.esc(s.say) + '</button>';
-              }).join('') +
-            '</div>' +
-          '</div></div>' +
-        '</div>' +
-
-        '<div class="call">' +
-          '<div class="call-head">' +
-            '<div class="avatar">' + U.esc(U.initials(t.agent.name)) + '</div>' +
-            '<div class="call-who"><span class="n">' + U.esc(t.agent.name) + '</span><span class="s" id="callSub">connecting&hellip;</span></div>' +
-            '<span class="lamp" id="lamp"></span>' +
-            '<span class="call-timer" id="callTimer">0:00</span>' +
-            '<button class="btn btn-sm btn-ghost" id="newCall" type="button" style="color:var(--board-ink-2)">End &amp; start over</button>' +
-          '</div>' +
-          '<div class="tape" id="tape" role="log" aria-live="polite" aria-label="Call transcript"></div>' +
-          '<div class="chips" id="chips"></div>' +
-          '<div class="composer">' +
-            '<label class="sr" for="say">Your message</label>' +
-            '<textarea id="say" rows="1" placeholder="Say something to ' + U.esc(t.agent.name) + '&hellip;"></textarea>' +
-            (V.canListen() ? '<button class="icon-btn" id="mic" type="button" title="Speak" aria-label="Speak">' + U.icon('mic') + '</button>' : '') +
-            '<button class="icon-btn send" id="send" type="button" title="Send" aria-label="Send">' + U.icon('send') + '</button>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="trace-col">' +
-          '<div class="card"><div class="card-head">' + U.icon('spark') + '<h3>How it decided</h3></div>' +
-            '<div class="card-body" style="padding:14px"><div class="trace-list" id="traceList">' +
-              '<p class="muted" style="font-size:13px">Every turn is scored against this business’s own services, hours and knowledge. The working shows up here.</p>' +
-            '</div></div></div>' +
-          '<div class="card"><div class="card-head">' + U.icon('check') + '<h3>Collecting</h3></div>' +
-            '<div class="card-body" style="padding:14px"><div class="slotlist" id="slotList"></div></div></div>' +
-          '<div class="card"><div class="card-head">' + U.icon('calendar') + '<h3>What came out of it</h3></div>' +
-            '<div class="card-body" style="padding:14px;gap:8px;display:flex;flex-direction:column" id="outcomeList"></div></div>' +
-        '</div>' +
+        '<div class="side">' + sideCol(t, open) + '</div>' +
+        '<div class="call" id="callPanel">' + callPanel(t) + '</div>' +
+        '<div class="trace-col">' + traceCol() + '</div>' +
       '</div>';
-
     wire();
-    start(true);
+    paintStage();
+  }
+
+  function sideCol(t, open) {
+    return '<div class="card biz-card"><div class="card-body">' +
+        '<div class="biz-name">' + U.esc(t.name) + '</div>' +
+        '<div class="biz-industry">' + U.esc(t.industry) + '</div>' +
+        '<div style="margin-top:11px">' + (open
+          ? '<span class="pill pill-live"><i class="dot"></i>Open now</span>'
+          : '<span class="pill pill-shut"><i class="dot"></i>Closed &middot; the desk still answers</span>') + '</div>' +
+        '<div class="biz-meta">' +
+          (t.contact.phone ? '<div>' + U.icon('phone') + '<span>' + U.esc(t.contact.phone) + '</span></div>' : '') +
+          (t.contact.address ? '<div>' + U.icon('pin') + '<span>' + U.esc(t.contact.address) + '</span></div>' : '') +
+          '<div>' + U.icon('clock') + '<span>' + U.esc(A.hoursSentence(t)) + '</span></div>' +
+        '</div>' +
+      '</div></div>' +
+
+      '<div class="card"><div class="card-head">' + U.icon('user') + '<h3>Who it can put you through to</h3></div>' +
+        '<div class="card-body" style="padding:12px 14px">' + roster(t) + '</div></div>' +
+
+      '<div class="card"><div class="card-head">' + U.icon('play') + '<h3>Play a sample call</h3></div>' +
+        '<div class="card-body" style="padding:12px 14px">' +
+          '<div class="starters">' + samples().map(function (s) {
+            return '<button class="starter" type="button" data-sample="' + U.esc(s.id) + '"><b>' + U.esc(s.label) + '</b>' + U.esc(s.sub) + '</button>';
+          }).join('') + '</div>' +
+          '<p class="hint" style="margin-top:9px">The agent speaks these out loud. Use them if the microphone is blocked here.</p>' +
+        '</div></div>' +
+
+      '<div class="card"><div class="card-head"><h3>Channel</h3></div><div class="card-body" style="padding:12px 14px">' +
+        '<div class="channels" role="group" aria-label="Channel">' +
+          chanBtn('voice', 'Voice', 'phone') + chanBtn('chat', 'Web chat', 'chat') + chanBtn('sms', 'SMS', 'sms') +
+        '</div></div></div>';
+  }
+
+  function roster(t) {
+    var now = new Date();
+    var list = t.staff && t.staff.length ? t.staff : [{ name: t.contact.human || 'the team', role: 'Reception', ext: '', skills: ['general'], onDuty: Seed.DAYS }];
+    return '<div class="roster">' + list.map(function (m) {
+      var onDuty = !m.onDuty || m.onDuty.indexOf(Seed.DAYS[now.getDay()]) !== -1;
+      var free = onDuty && A.isOpenNow(t, now) && !m.inBay;
+      return '<div class="rmember">' +
+        '<span class="ravatar">' + U.esc(U.initials(m.name)) + '</span>' +
+        '<span class="rwho"><b>' + U.esc(m.name) + '</b><span>' + U.esc(m.role || '') + (m.ext ? ' &middot; ext ' + U.esc(m.ext) : '') + '</span></span>' +
+        '<span class="pill ' + (free ? 'pill-live' : 'pill-shut') + '"><i class="dot"></i>' +
+        (free ? 'free' : (m.inBay ? 'in a bay' : (onDuty ? 'off desk' : 'not in'))) + '</span></div>';
+    }).join('') + '</div>';
   }
 
   function chanBtn(id, label, ic) {
     return '<button class="chan" type="button" data-chan="' + id + '" aria-pressed="' + (channel === id) + '">' + U.icon(ic) + '<span>' + label + '</span></button>';
   }
 
+  function callPanel(t) {
+    return '<div class="call-head">' +
+        '<div class="avatar">' + U.esc(U.initials(t.agent.name)) + '</div>' +
+        '<div class="call-who"><span class="n">' + U.esc(t.agent.name) + '</span><span class="s" id="callSub">not connected</span></div>' +
+        '<span class="call-timer" id="callTimer">0:00</span>' +
+        '<button class="btn btn-sm btn-ghost" id="endCall" type="button" style="color:var(--board-ink-2)" hidden>End call</button>' +
+      '</div>' +
+      '<div class="stage" id="stage">' +
+        '<button class="orb" id="orb" type="button" aria-label="Start the call">' +
+          '<span class="orb-ring"></span><span class="orb-core">' + U.icon('phone') + '</span>' +
+        '</button>' +
+        '<div class="stage-state" id="stageState">Ready to take a call</div>' +
+        '<div class="caption" id="caption">Tap to call ' + U.esc(t.agent.name) + '. It answers out loud, you answer back.</div>' +
+        '<div class="stage-hint" id="stageHint"></div>' +
+      '</div>' +
+      '<div class="tape" id="tape" role="log" aria-live="polite" aria-label="Call transcript"></div>' +
+      '<div class="chips" id="chips"></div>' +
+      '<div class="composer">' +
+        '<label class="sr" for="say">Type instead</label>' +
+        '<textarea id="say" rows="1" placeholder="or type instead&hellip;"></textarea>' +
+        '<button class="icon-btn send" id="send" type="button" title="Send" aria-label="Send">' + U.icon('send') + '</button>' +
+      '</div>';
+  }
+
+  function traceCol() {
+    return '<div class="card"><div class="card-head">' + U.icon('spark') + '<h3>How it decided</h3></div>' +
+        '<div class="card-body" style="padding:14px"><div class="trace-list" id="traceList">' +
+          '<p class="muted" style="font-size:13px">Each turn is scored against this business’s own services, hours, staff and knowledge. The working shows up here.</p>' +
+        '</div></div></div>' +
+      '<div class="card"><div class="card-head">' + U.icon('check') + '<h3>Collecting</h3></div>' +
+        '<div class="card-body" style="padding:14px"><div class="slotlist" id="slotList"></div></div></div>' +
+      '<div class="card"><div class="card-head">' + U.icon('calendar') + '<h3>What came out of it</h3></div>' +
+        '<div class="card-body" style="padding:14px;gap:8px;display:flex;flex-direction:column" id="outcomeList">' +
+        '<p class="muted" style="font-size:13px">Bookings, messages and hand-offs land here as they happen.</p></div></div>';
+  }
+
+  /* ---- wiring ----------------------------------------------------------- */
   function wire() {
+    U.$('#orb').addEventListener('click', orbTap);
+    U.$('#endCall').addEventListener('click', function () { hangUp('You ended the call'); });
     U.$('#send').addEventListener('click', submit);
     var box = U.$('#say');
     box.addEventListener('keydown', function (e) {
@@ -111,98 +158,131 @@
     });
     box.addEventListener('input', function () {
       box.style.height = 'auto';
-      box.style.height = Math.min(120, box.scrollHeight) + 'px';
+      box.style.height = Math.min(110, box.scrollHeight) + 'px';
     });
-    U.$('#newCall').addEventListener('click', function () { start(false); });
     U.$$('.chan').forEach(function (b) {
       b.addEventListener('click', function () {
         channel = b.getAttribute('data-chan');
         U.$$('.chan').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-        start(false);
+        hangUp(null, true);
       });
     });
-    U.$$('.starter').forEach(function (b) {
-      b.addEventListener('click', function () { send(b.getAttribute('data-say')); });
+    U.$$('[data-sample]').forEach(function (b) {
+      b.addEventListener('click', function () { playSample(b.getAttribute('data-sample')); });
     });
-    var vt = U.$('#voiceToggle');
-    if (vt) vt.addEventListener('change', function () {
-      S.setSetting('voice', vt.checked);
-      if (!vt.checked) V.stop();
-    });
-    var mic = U.$('#mic');
-    if (mic) mic.addEventListener('click', toggleMic);
   }
 
-  /* ---- session ---------------------------------------------------------- */
-  function start(first) {
-    if (session && !first) archive();
-    V.stop();
-    session = A.newSession(tenant(), channel, new Date());
+  function orbTap() {
+    if (!live) { startCall(); return; }
+    if (state === 'speaking') { call.interrupt(); return; }
+    if (state === 'listening') { call.hush(); return; }
+    call.interrupt();
+  }
+
+  /* ---- the call --------------------------------------------------------- */
+  function startCall(sampleLines, sampleLabel) {
+    if (live) hangUp(null, true);
+    var t = tenant();
+    session = A.newSession(t, channel, new Date());
     outcomes = [];
+    simQueue = sampleLines ? sampleLines.slice() : [];
+    simName = sampleLabel || null;
+    live = true;
+    busy = false;
     U.$('#tape').innerHTML = '';
+    U.$('#traceList').innerHTML = '<p class="muted" style="font-size:13px">Each turn is scored against this business’s own services, hours, staff and knowledge. The working shows up here.</p>';
     U.$('#outcomeList').innerHTML = '<p class="muted" style="font-size:13px">Bookings, messages and hand-offs land here as they happen.</p>';
-    U.$('#traceList').innerHTML = '<p class="muted" style="font-size:13px">Every turn is scored against this business’s own services, hours and knowledge. The working shows up here.</p>';
+    U.$('#endCall').hidden = false;
     paintSlots();
-    var label = channel === 'phone' ? 'Call connected' : channel === 'sms' ? 'New SMS thread' : 'Web chat opened';
-    sys(label + ' · ' + U.dayStamp(Date.now()) + ' ' + U.clock(Date.now()));
-    U.$('#callSub').textContent = channel === 'phone' ? 'on the line' : channel === 'sms' ? 'over SMS' : 'in the web widget';
-    bubble('agent', session.turns[0].text);
-    speak(session.turns[0].text);
-    setChips(defaultChips());
-    clearInterval(ticking);
-    var t0 = Date.now();
-    ticking = setInterval(function () {
+
+    sys((channel === 'voice' ? 'Call connected' : channel === 'sms' ? 'SMS thread opened' : 'Web chat opened') +
+      ' · ' + U.dayStamp(Date.now()) + ' ' + U.clock(Date.now()) + (simName ? ' · sample: ' + simName : ''));
+    U.$('#callSub').textContent = channel === 'voice' ? 'on the line' : channel === 'sms' ? 'over SMS' : 'in the widget';
+
+    call = V.call({
+      style: t.agent.style,
+      onState: setState,
+      onPartial: function (txt) { setCaption(txt, 'caller'); },
+      onHeard: function (txt) { hear(txt); },
+      onLevel: function (l) {
+        var orb = U.$('#orb');
+        if (orb) orb.style.setProperty('--lvl', String(0.9 + l * 0.55));
+      },
+      onSilence: function () { sayOut('Are you still there?', true); },
+      onTimeout: function () { hangUp('No answer — call ended'); }
+    });
+    call.open();
+
+    t0 = Date.now();
+    clearInterval(ticker);
+    ticker = setInterval(function () {
       var el = U.$('#callTimer');
-      if (!el) { clearInterval(ticking); return; }
+      if (!el) { clearInterval(ticker); return; }
       el.textContent = U.mmss(Math.floor((Date.now() - t0) / 1000));
     }, 1000);
+
+    var greeting = session.turns[0].text;
+    bubble('agent', greeting);
+    sayOut(A.speakable(greeting, t.currency), true, greeting);
   }
 
-  function archive() {
-    if (!session) return;
-    S.archive(session, { booked: outcomes.some(function (o) { return o.type === 'booking'; }) });
+  /* speak, then either listen, or feed the next scripted line */
+  function sayOut(spoken, expectReply, shown) {
+    setCaption(shown || spoken, 'agent');
+    if (simQueue.length) {
+      call.say(spoken, false, function () { setTimeout(nextSim, 850); });
+    } else {
+      call.say(spoken, expectReply !== false);
+    }
   }
 
-  function defaultChips() {
+  function nextSim() {
+    if (!live || !simQueue.length) return;
+    var line = simQueue.shift();
+    hear(line);
+  }
+
+  function hear(text) {
+    if (!live || busy || !text) return;
+    busy = true;
+    setState('thinking');
+    bubble('caller', text);
+    setChips([]);
     var t = tenant();
-    var out = [];
-    if (t.services.length) out.push('Can I book a ' + t.services[0].name.toLowerCase() + '?');
-    out.push('What time do you close?');
-    if (t.faqs.length > 1) out.push(t.faqs[1].q);
-    return out;
-  }
+    var res;
+    try {
+      res = A.respond(t, session, text, { now: new Date(), bookings: S.bookings() });
+    } catch (err) {
+      busy = false;
+      var oops = 'Sorry, something went wrong at my end. Say that again?';
+      bubble('agent', oops);
+      sayOut(oops, true);
+      return;
+    }
+    var handover = null;
+    (res.actions || []).forEach(function (a) { if (a.type === 'transfer') handover = a; });
 
-  /* ---- rendering the tape ------------------------------------------------ */
-  function bubble(who, text) {
-    var tape = U.$('#tape');
-    var label = who === 'agent' ? tenant().agent.name : 'You';
-    var b = U.frag('<div class="bubble ' + who + ' enter"><span class="who">' + U.esc(label) + '</span><div class="txt">' + U.esc(text) + '</div></div>');
-    tape.appendChild(b);
-    tape.scrollTop = tape.scrollHeight;
-    return b;
-  }
-  function sys(text) {
-    var tape = U.$('#tape');
-    tape.appendChild(U.frag('<div class="bubble sys"><div class="txt">' + U.esc(text) + '</div></div>'));
-    tape.scrollTop = tape.scrollHeight;
-  }
-  function typing(on) {
-    var tape = U.$('#tape');
-    var e = U.$('#typing');
-    if (on) {
-      if (e) return;
-      tape.appendChild(U.frag('<div class="bubble agent" id="typing"><div class="txt typing" style="padding:0"><i></i><i></i><i></i></div></div>'));
-      tape.scrollTop = tape.scrollHeight;
-    } else if (e) { e.remove(); }
-  }
-  function setChips(list) {
-    var host2 = U.$('#chips');
-    host2.innerHTML = (list || []).slice(0, 3).map(function (c) {
-      return '<button class="chip" type="button">' + U.esc(c) + '</button>';
-    }).join('');
-    U.$$('.chip', host2).forEach(function (b) {
-      b.addEventListener('click', function () { send(b.textContent); });
-    });
+    setTimeout(function () {
+      if (!live) return;
+      bubble('agent', res.text);
+      pushTrace(res.trace);
+      applyActions(res.actions);
+      paintSlots();
+      busy = false;
+      if (handover) {
+        simQueue = [];                     // the agent is out of the call now
+        sayOut(res.speech, false, res.text);
+        setTimeout(function () { runTransfer(handover); }, 900);
+        return;
+      }
+      setChips(res.chips);
+      if (res.ended) {
+        sayOut(res.speech, false, res.text);
+        setTimeout(function () { hangUp('Call ended'); }, 1200);
+      } else {
+        sayOut(res.speech, true, res.text);
+      }
+    }, 320);
   }
 
   function submit() {
@@ -211,51 +291,147 @@
     if (!v) return;
     box.value = '';
     box.style.height = 'auto';
-    send(v);
+    if (!live) { startCall(); setTimeout(function () { hear(v); }, 700); return; }
+    if (call) call.hush();
+    hear(v);
   }
 
-  function send(text) {
-    if (busy || !text) return;
-    busy = true;
-    setChips([]);
-    bubble('caller', text);
-    typing(true);
+  function hangUp(note, quiet) {
+    if (!live) return;
+    live = false;
+    simQueue = [];
+    clearInterval(ticker);
+    if (call) call.close();
+    if (note) sys(note);
+    var el = U.$('#endCall'); if (el) el.hidden = true;
+    var sub = U.$('#callSub'); if (sub) sub.textContent = 'not connected';
+    if (!quiet) S.archive(session, {
+      booked: outcomes.some(function (o) { return o.type === 'booking'; }),
+      escalationReason: (outcomes.filter(function (o) { return o.type === 'transfer' || o.type === 'escalation'; })[0] || {}).reason
+    });
+    setState('idle');
+  }
+
+  /* ---- the hand-off ------------------------------------------------------ */
+  function runTransfer(action) {
+    setState('transferring');
+    var who = action.to || {};
     var t = tenant();
-    var res;
-    try {
-      res = A.respond(t, session, text, { now: new Date(), bookings: S.bookings() });
-    } catch (err) {
-      typing(false);
-      busy = false;
-      bubble('agent', 'Sorry, something went wrong at my end. Say that again?');
-      return;
-    }
-    var wait = Math.min(1500, 420 + res.text.length * 7);
+    var panel = U.$('#callPanel');
+    var veil = U.frag(
+      '<div class="handover" id="handover">' +
+        '<div class="ho-inner">' +
+          '<div class="ho-ring"><span></span><span></span><span></span></div>' +
+          '<div class="ho-avatar">' + U.esc(U.initials(who.name || 'Team')) + '</div>' +
+          '<div class="ho-name">' + U.esc(who.name || 'the team') + '</div>' +
+          '<div class="ho-role">' + U.esc((who.role || '') + (who.ext ? ' · ext ' + who.ext : '')) + '</div>' +
+          '<div class="ho-state" id="hoState">Ringing&hellip;</div>' +
+          '<div class="ho-card" id="hoCard" hidden></div>' +
+          '<button class="btn btn-sm" id="hoDone" type="button" hidden>Back to the desk</button>' +
+        '</div>' +
+      '</div>');
+    panel.appendChild(veil);
+    U.$('#hoState').textContent = 'Ringing ext ' + (who.ext || '—') + '…';
     setTimeout(function () {
-      typing(false);
-      bubble('agent', res.text);
-      speak(res.text);
-      applyActions(res.actions);
-      pushTrace(res.trace);
-      paintSlots();
-      setChips(res.chips && res.chips.length ? res.chips : (session.ended ? [] : null));
-      if (session.ended) {
-        sys('Call ended · ' + session.turns.length + ' turns');
-        U.$('#callSub').textContent = 'call ended';
-        var lamp = U.$('#lamp'); if (lamp) lamp.style.animation = 'none', lamp.style.opacity = '.3';
-        clearInterval(ticking);
-        archive();
-      }
-      busy = false;
-    }, wait);
+      var st = U.$('#hoState');
+      if (!st) return;
+      st.textContent = 'Connected — ' + (who.name || 'the team') + ' has the call';
+      st.classList.add('on');
+      var sum = action.summary || {};
+      var card = U.$('#hoCard');
+      card.hidden = false;
+      card.innerHTML =
+        '<div class="eyebrow" style="margin-bottom:8px">What ' + U.esc((who.name || 'they').split(' ')[0]) + ' sees before speaking</div>' +
+        row('Caller', sum.caller) + row('Number', sum.phone) + row('About', (sum.about || '').replace(/_/g, ' ')) +
+        (sum.job ? row('Job', sum.job) : '') +
+        (sum.collected && sum.collected.length ? row('So far', sum.collected.join(', ')) : '') +
+        row('Mood', sum.mood) +
+        (sum.said && sum.said.length ? row('Last said', '“' + sum.said[sum.said.length - 1] + '”') : '') +
+        row('Reason', sum.reason);
+      U.$('#hoDone').hidden = false;
+      U.$('#hoDone').addEventListener('click', function () {
+        var h = U.$('#handover');
+        if (h) h.remove();
+        hangUp('Handed to ' + (who.name || 'the team'));
+      });
+      S.addTransfer({ to: who.name, role: who.role, ext: who.ext, summary: sum, reason: sum.reason });
+    }, 2400);
+    function row(k, v) {
+      return '<div class="ho-row"><span>' + U.esc(k) + '</span><b>' + U.esc(v || '—') + '</b></div>';
+    }
   }
 
-  function speak(text) {
-    if (!S.get().settings.voice) return;
-    V.speak(text, tenant().agent.style);
+  /* ---- stage ------------------------------------------------------------- */
+  function setState(s) {
+    state = s;
+    paintStage();
   }
 
-  /* ---- side effects ------------------------------------------------------ */
+  function paintStage() {
+    var orb = U.$('#orb'), lab = U.$('#stageState'), hint = U.$('#stageHint');
+    if (!orb) return;
+    var t = tenant();
+    orb.className = 'orb ' + state;
+    var text = {
+      idle: 'Ready to take a call',
+      listening: 'Listening…',
+      thinking: 'Thinking…',
+      speaking: t.agent.name + ' is speaking',
+      waiting: 'Your turn — type or tap to talk',
+      transferring: 'Putting you through…',
+      ended: 'Call ended'
+    }[state] || '';
+    lab.textContent = text;
+    orb.setAttribute('aria-label', live ? (state === 'speaking' ? 'Interrupt' : 'Talk') : 'Start the call');
+    var msg = '';
+    if (!live) msg = cap.listen ? 'Your browser can hear you. It will ask for the microphone once.' : (cap.why || '') + ' Play a sample call, or type.';
+    else if (state === 'listening') msg = 'Tap the circle to stop listening.';
+    else if (state === 'speaking') msg = 'Tap the circle to cut in.';
+    else if (state === 'waiting') msg = cap.listen ? 'Tap the circle when you are ready to speak.' : 'Type your reply below.';
+    hint.textContent = msg;
+    if (state === 'idle' || state === 'ended') setCaption('Tap to call ' + t.agent.name + '. It answers out loud, you answer back.', null);
+  }
+
+  function setCaption(text, who) {
+    var c = U.$('#caption');
+    if (!c) return;
+    c.textContent = text || '';
+    c.className = 'caption' + (who ? ' from-' + who : '');
+  }
+
+  /* ---- transcript, trace, outcomes --------------------------------------- */
+  function bubble(who, text) {
+    var tape = U.$('#tape');
+    var label = who === 'agent' ? tenant().agent.name : 'Caller';
+    tape.appendChild(U.frag('<div class="bubble ' + who + ' enter"><span class="who">' + U.esc(label) +
+      '</span><div class="txt">' + U.esc(text) + '</div></div>'));
+    tape.scrollTop = tape.scrollHeight;
+  }
+  function sys(text) {
+    var tape = U.$('#tape');
+    tape.appendChild(U.frag('<div class="bubble sys"><div class="txt">' + U.esc(text) + '</div></div>'));
+    tape.scrollTop = tape.scrollHeight;
+  }
+  function setChips(list) {
+    var h = U.$('#chips');
+    if (!h) return;
+    h.innerHTML = (list || []).slice(0, 3).map(function (c) {
+      return '<button class="chip" type="button">' + U.esc(c) + '</button>';
+    }).join('');
+    U.$$('.chip', h).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (call) call.hush();
+        hear(b.textContent);
+      });
+    });
+  }
+
+  function playSample(id) {
+    var s = samples().filter(function (x) { return x.id === id; })[0];
+    if (!s) return;
+    startCall(s.lines, s.label);
+  }
+
   function applyActions(actions) {
     (actions || []).forEach(function (a) {
       if (a.type === 'booking') {
@@ -269,14 +445,21 @@
         S.addMessage({ from: a.from, phone: a.phone, body: a.body, channel: channel });
         outcomes.push({ type: 'message', data: a });
         U.toast('Message logged for the team', 'note');
+      } else if (a.type === 'callback') {
+        S.addCallback({ to: a.to.name, ext: a.to.ext, name: a.name, phone: a.phone, summary: a.summary });
+        outcomes.push({ type: 'callback', data: a });
+        U.toast('Callback booked for ' + a.to.name, 'phone');
       } else if (a.type === 'transfer') {
-        S.addEscalation({ reason: 'Caller asked for a person', to: a.to, priority: 'normal' });
-        outcomes.push({ type: 'transfer', data: a });
-        sys('Transferring to ' + a.to);
+        outcomes.push({ type: 'transfer', data: a, reason: (a.summary || {}).reason });
+      } else if (a.type === 'authorise') {
+        outcomes.push({ type: 'authorise', data: a });
+        U.toast('Work authorised on ' + a.job.ref, 'check');
       } else if (a.type === 'escalation') {
         S.addEscalation({ reason: a.reason, to: tenant().contact.human, priority: a.priority });
-        outcomes.push({ type: 'escalation', data: a });
-        U.toast('Flagged to ' + (tenant().contact.human || 'the team'), 'alert');
+        outcomes.push({ type: 'escalation', data: a, reason: a.reason });
+        U.toast('Flagged to the team', 'alert');
+      } else if (a.type === 'gap') {
+        S.addGap(a.question);
       }
     });
     paintOutcomes();
@@ -291,26 +474,22 @@
     }
     var t = tenant();
     el.innerHTML = outcomes.map(function (o) {
+      var d = o.data;
       if (o.type === 'booking') {
-        var b = o.data, d = new Date(b.at);
-        return '<div class="outcome out-book">' + U.icon('calendar') +
-          '<div><b>Booked &middot; ' + U.esc(b.serviceName) + '</b>' +
-          '<span>' + U.esc(U.dayStamp(b.at) + ' at ' + A.fmtTime(d.getHours() * 60 + d.getMinutes()) + ' &middot; ' + b.name + ' &middot; ' + A.money(b.price, t.currency)) + '</span></div></div>';
+        var when = new Date(d.at);
+        return card('out-book', 'calendar', 'Booked · ' + d.serviceName,
+          U.dayStamp(d.at) + ' at ' + A.fmtTime(when.getHours() * 60 + when.getMinutes()) + ' · ' + d.name + ' · ' + A.money(d.price, t.currency));
       }
-      if (o.type === 'message') {
-        return '<div class="outcome out-msg">' + U.icon('note') +
-          '<div><b>Message taken</b><span>' + U.esc(o.data.from + ' &middot; ' + o.data.phone) + '</span></div></div>';
-      }
-      if (o.type === 'transfer') {
-        return '<div class="outcome out-esc">' + U.icon('transfer') +
-          '<div><b>Transferred</b><span>' + U.esc('to ' + o.data.to) + '</span></div></div>';
-      }
-      if (o.type === 'cancel') {
-        return '<div class="outcome out-msg">' + U.icon('close') + '<div><b>Booking cancelled</b><span>removed from the diary</span></div></div>';
-      }
-      return '<div class="outcome out-esc">' + U.icon('alert') +
-        '<div><b>Escalated</b><span>' + U.esc(o.data.reason || '') + '</span></div></div>';
+      if (o.type === 'message') return card('out-msg', 'note', 'Message taken', d.from + ' · ' + d.phone);
+      if (o.type === 'callback') return card('out-msg', 'phone', 'Callback booked', d.to.name + ' will ring ' + d.phone);
+      if (o.type === 'transfer') return card('out-esc', 'transfer', 'Handed to ' + (d.to.name || 'the team'), (d.summary || {}).reason || '');
+      if (o.type === 'authorise') return card('out-book', 'check', 'Work authorised', d.job.ref + ' · ' + d.job.work);
+      if (o.type === 'cancel') return card('out-msg', 'close', 'Booking cancelled', 'removed from the diary');
+      return card('out-esc', 'alert', 'Escalated', d.reason || '');
     }).join('');
+    function card(cls, ic, title, sub) {
+      return '<div class="outcome ' + cls + '">' + U.icon(ic) + '<div><b>' + U.esc(title) + '</b><span>' + U.esc(sub) + '</span></div></div>';
+    }
   }
 
   function pushTrace(tr) {
@@ -332,14 +511,12 @@
     }
     if (tr.source) rows += '<div><span class="k">Source</span><span class="v">' + U.esc(tr.source) + '</span></div>';
     if (tr.action) rows += '<div><span class="k">Did</span><span class="v">' + U.esc(tr.action.replace(/_/g, ' ')) + '</span></div>';
-    var item = U.frag(
+    el.insertBefore(U.frag(
       '<div class="trace-item">' +
         '<div class="trace-top"><span class="trace-intent">' + U.esc(tr.intent || 'unknown') + '</span>' +
         '<span class="trace-conf">' + pct + '%</span></div>' +
         '<div class="meter"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="trace-rows">' + rows + '</div>' +
-      '</div>');
-    el.insertBefore(item, el.firstChild);
+        '<div class="trace-rows">' + rows + '</div></div>'), el.firstChild);
     while (el.children.length > 8) el.removeChild(el.lastChild);
   }
 
@@ -347,7 +524,6 @@
     var el = U.$('#slotList');
     if (!el) return;
     var s = session ? session.slots : {};
-    var t = tenant();
     var rows = [
       ['Service', s.service ? s.service.name : null],
       ['Day', s.date ? A.fmtDate(s.date, new Date()) : null],
@@ -355,39 +531,17 @@
       ['Name', s.name || null],
       ['Number', s.phone || null]
     ];
+    if (session && session.job) rows.unshift(['Job', session.job.ref]);
     var any = rows.some(function (r) { return r[1]; });
     el.innerHTML = rows.map(function (r) {
       var done = !!r[1];
-      return '<div class="slot' + (done ? ' done' : '') + '">' +
-        '<span class="box">' + (done ? U.icon('check') : '') + '</span>' +
-        '<span>' + r[0] + '</span>' +
-        '<span class="val">' + U.esc(r[1] || '—') + '</span></div>';
+      return '<div class="slot' + (done ? ' done' : '') + '"><span class="box">' + (done ? U.icon('check') : '') +
+        '</span><span>' + r[0] + '</span><span class="val">' + U.esc(r[1] || '—') + '</span></div>';
     }).join('') + (any ? '' : '<p class="muted" style="font-size:12.5px;margin-top:4px">Nothing needed yet. Ask for a booking and watch these fill in.</p>');
-  }
-
-  /* ---- microphone -------------------------------------------------------- */
-  function toggleMic() {
-    var btn = U.$('#mic');
-    if (listening) { V.hush(); return; }
-    listening = true;
-    btn.classList.add('rec');
-    var box = U.$('#say');
-    V.listen({
-      interim: function (t) { box.value = t; },
-      final: function (t) { box.value = t; listening = false; btn.classList.remove('rec'); submit(); },
-      end: function () { listening = false; btn.classList.remove('rec'); },
-      error: function (e) {
-        listening = false;
-        btn.classList.remove('rec');
-        U.toast(e === 'not-allowed' || e === 'blocked'
-          ? 'The microphone is blocked here — type instead'
-          : 'Speech input is not available in this browser', 'alert');
-      }
-    });
   }
 
   root.Desk = {
     render: render,
-    leave: function () { archive(); clearInterval(ticking); V.stop(); }
+    leave: function () { hangUp(null, false); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

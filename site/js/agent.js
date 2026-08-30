@@ -38,7 +38,11 @@
 
   /* ---- intents --------------------------------------------------------- */
   var INTENTS = [
-    { id: 'human', weight: 3.2, kw: ['speak to a human', 'real person', 'speak to someone', 'talk to someone', 'talk to a person', 'put me through', 'transfer me', 'human', 'receptionist', 'manager', 'a person', 'somebody real'] },
+    { id: 'status', weight: 2.9, kw: ['is my car ready', 'my car ready', 'ready yet', 'is it ready', 'how is my car', 'any news on', 'update on my', 'status of my', 'checking on my', 'progress on my', 'finished with my', 'done with my', 'how is it going with', 'chasing my', 'still working on'] },
+    { id: 'complaint', weight: 2.9, kw: ['complaint', 'complain', 'unacceptable', 'disgusted', 'want a refund', 'refund', 'ripped off', 'overcharged', 'not happy', 'unhappy', 'poor service', 'made it worse', 'still not fixed', 'third time'] },
+    { id: 'human', weight: 3.2, kw: ['speak to a human', 'real person', 'actual person', 'speak to someone', 'talk to someone',
+      'talk to a person', 'speak to a person', 'want a person', 'person please', 'put me through', 'transfer me', 'human',
+      'receptionist', 'manager', 'a person', 'somebody real', 'someone else', 'operator', 'representative', 'not a robot', 'not a bot'] },
     { id: 'cancel', weight: 3.0, kw: ['cancel my', 'cancel the', 'cancel an', 'cancel appointment', 'cancel my appointment', 'i want to cancel', 'need to cancel'] },
     { id: 'reschedule', weight: 3.0, kw: ['reschedule', 'move my appointment', 'change my appointment', 'push my appointment', 'different time', 'another day instead'] },
     { id: 'book', weight: 2.6, kw: ['book', 'booking', 'appointment', 'schedule', 'slot', 'availability', 'available', 'fit me in', 'squeeze me in', 'come in', 'reserve', 'get in', 'see someone', 'openings', 'opening', 'make an appointment'] },
@@ -51,6 +55,10 @@
     { id: 'bye', weight: 1.6, kw: ['goodbye', 'bye', 'thats all', 'that is all', 'nothing else', 'thank you thats', 'im done', 'that will be all'] },
     { id: 'thanks', weight: 1.0, kw: ['thanks', 'thank you', 'cheers', 'appreciate it', 'brilliant', 'perfect'] }
   ];
+
+  var FRUSTRATION = ['no you are not', 'that is not what i', 'youre not listening', 'you are not listening', 'not what i asked',
+    'i already said', 'i just said', 'for the third time', 'again', 'useless', 'stupid', 'this is ridiculous',
+    'waste of time', 'just answer', 'forget it', 'seriously'];
 
   var AFFIRM = ['yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'please do', 'go ahead', 'correct', 'thats right', 'that works', 'sounds good', 'do it', 'confirm', 'book it', 'lets do it', 'perfect', 'great'];
   var DENY = ['no', 'nope', 'not now', 'dont', 'do not', 'nah', 'cancel that', 'never mind', 'nevermind', 'wrong', 'not right', 'change it'];
@@ -69,7 +77,14 @@
     trim: ['trim', 'line up', 'line-up', 'lineup', 'shape up', 'tidy up', 'quick one'],
     beard: ['beard', 'shave', 'facial hair', 'moustache', 'goatee'],
     combo: ['cut and beard', 'both', 'the works', 'full', 'everything'],
-    kids: ['kid', 'kids', 'child', 'children', 'my son', 'my boy', 'under 12']
+    kids: ['kid', 'kids', 'child', 'children', 'my son', 'my boy', 'under 12'],
+    full: ['full service', 'major service', 'big service', 'annual service', 'yearly service', 'full one'],
+    interim: ['interim', 'minor service', 'small service', 'oil change', 'oil and filter', 'basic service', 'six month'],
+    inspection: ['inspection', 'safety check', 'mot', 'roadworthy', 'certificate', 'smog', 'emissions'],
+    brakes: ['brake', 'brakes', 'pads', 'discs', 'rotors', 'squealing', 'grinding when i stop'],
+    diagnostic: ['diagnostic', 'diagnostics', 'engine light', 'check engine', 'warning light', 'fault code', 'scan', 'dashboard light', 'something wrong'],
+    tyres: ['tyre', 'tyres', 'tire', 'tires', 'puncture', 'flat', 'tread', 'wheel balance', 'alignment'],
+    aircon: ['aircon', 'air con', 'air conditioning', 'ac', 'a/c', 'blowing warm', 'not cold', 'regas', 're-gas']
   };
 
   function matchService(tenant, text) {
@@ -268,7 +283,7 @@
   /* ---- knowledge retrieval ---------------------------------------------- */
   var STOP = { the: 1, a: 1, an: 1, is: 1, are: 1, do: 1, does: 1, you: 1, i: 1, my: 1, to: 1, of: 1, for: 1, and: 1, in: 1, on: 1, it: 1, can: 1, will: 1, would: 1, have: 1, has: 1, what: 1, how: 1, me: 1, we: 1, be: 1, at: 1, with: 1, your: 1, if: 1 };
 
-  function retrieveFaq(tenant, text) {
+  function retrieveFaq(tenant, text, min) {
     var toks = words(text).filter(function (w) { return !STOP[w] && w.length > 2; });
     var best = null;
     for (var i = 0; i < tenant.faqs.length; i++) {
@@ -282,7 +297,7 @@
       }
       if (!best || score > best.score) best = { faq: f, score: score, why: why };
     }
-    return best && best.score >= 2.5 ? best : null;
+    return best && best.score >= (min === undefined ? 2.5 : min) ? best : null;
   }
 
   function classify(tenant, text) {
@@ -304,8 +319,10 @@
     var m = String(text).match(/[\w.+-]+@[\w-]+\.[\w.]+/);
     return m ? m[0] : null;
   }
+  var NAME_CUE = /\b(?:my name is|name is|the name is|name'?s|this is|it'?s|i am|i'm|call me|under)\s+/i;
+
   function extractName(raw) {
-    var m = String(raw).match(/\b(?:my name is|name'?s|this is|it'?s|i am|i'm|call me)\s+([a-z][a-z'-]+(?:\s+[a-z][a-z'-]+)?)/i);
+    var m = String(raw).match(/\b(?:my name is|name is|the name is|name'?s|this is|it'?s|i am|i'm|call me|under)\s+([a-z][a-z'-]+(?:\s+[a-z][a-z'-]+)?)/i);
     if (m) return titleCase(m[1]);
     var cleaned = String(raw).trim().replace(/[.,!?]+$/, '');
     if (/^[a-z][a-z'-]*(\s+[a-z][a-z'-]*)?$/i.test(cleaned) && cleaned.length <= 30) {
@@ -330,6 +347,124 @@
     return list[session.seq % list.length];
   }
 
+  /* ---- who a call should go to ------------------------------------------ */
+  var TOPIC_SKILL = {
+    complaint: 'complaint', refund: 'complaint', pricing: 'quote', parts: 'parts',
+    status: 'status', book: 'booking', reschedule: 'booking', cancel: 'booking',
+    urgent: 'escalation', technical: 'technical'
+  };
+
+  function onDutyToday(member, now) {
+    if (!member.onDuty || !member.onDuty.length) return true;
+    return member.onDuty.indexOf(DAYS[now.getDay()]) !== -1;
+  }
+
+  /* Pick the best-matched person who is actually on shift. Falls back through
+     skill -> general -> anyone, and reports whether they can be reached now. */
+  function chooseStaff(tenant, topic, now) {
+    var roster = tenant.staff && tenant.staff.length ? tenant.staff : null;
+    if (!roster) {
+      return { name: tenant.contact.human || 'the team', role: '', ext: '', available: isOpenNow(tenant, now), generic: true };
+    }
+    var want = TOPIC_SKILL[topic] || 'general';
+    var ranked = roster.slice().sort(function (a, b) {
+      var as = (a.skills || []).indexOf(want) !== -1 ? 2 : ((a.skills || []).indexOf('general') !== -1 ? 1 : 0);
+      var bs = (b.skills || []).indexOf(want) !== -1 ? 2 : ((b.skills || []).indexOf('general') !== -1 ? 1 : 0);
+      if (as !== bs) return bs - as;
+      return (onDutyToday(b, now) ? 1 : 0) - (onDutyToday(a, now) ? 1 : 0);
+    });
+    var open = isOpenNow(tenant, now);
+    for (var i = 0; i < ranked.length; i++) {
+      var m = ranked[i];
+      if (open && onDutyToday(m, now) && !m.inBay) {
+        return { id: m.id, name: m.name, role: m.role, ext: m.ext, available: true };
+      }
+    }
+    var first = ranked[0];
+    return { id: first.id, name: first.name, role: first.role, ext: first.ext, available: false, why: open ? 'busy' : 'closed' };
+  }
+
+  /* What the human is handed the moment they pick up. */
+  function handoff(tenant, session, reason, about) {
+    var said = session.turns.filter(function (t) { return t.who === 'caller'; }).slice(-3).map(function (t) { return t.text; });
+    var s = session.slots || {};
+    return {
+      reason: reason,
+      caller: s.name || (session.job ? session.job.customer : null) || 'not given',
+      phone: s.phone || (session.job ? session.job.phone : null) || 'not given',
+      about: about || session.intent || 'general',
+      job: session.job ? session.job.ref + ' · ' + session.job.vehicle : null,
+      collected: [
+        s.service ? 'wants ' + s.service.name : null,
+        s.date ? 'for ' + fmtDate(s.date, new Date()) : null,
+        s.time && !s.time.vague ? 'at ' + fmtTime(s.time.mins) : null
+      ].filter(Boolean),
+      mood: session.frustration >= 2 ? 'frustrated' : session.frustration >= 1 ? 'impatient' : 'calm',
+      said: said,
+      turns: session.turns.length
+    };
+  }
+
+  /* Every route that decides a person is needed comes through here, so the
+     wording, the routing and the summary handed over are always the same. */
+  function toHuman(tenant, session, topic, reason, say, trace, actions, now, lead) {
+    var who = chooseStaff(tenant, topic, now);
+    session.escalated = true;
+    if (lead) say.push(lead);
+    if (who.available) {
+      trace.action = 'transfer';
+      say.push('Putting you through to ' + who.name + (who.role ? ', ' + who.role.toLowerCase() : '') + ' now. Stay on the line.');
+      actions.push({ type: 'transfer', to: who, summary: handoff(tenant, session, reason, trace.intent) });
+    } else {
+      trace.action = 'callback';
+      say.push(who.why === 'closed'
+        ? 'We are closed right now, so there is genuinely nobody to put you through to. What I can do is have ' + who.name + ' ring you back the moment we open. What is the best number?'
+        : who.name + ' is with someone this minute. I can have them call you back within the hour — what is the best number for you?');
+      session.pending = 'phone';
+      session.task = 'callback';
+      session.callbackTo = who;
+      actions.push({ type: 'escalation', reason: reason, priority: 'normal' });
+    }
+    return who;
+  }
+
+  /* ---- looking things up in the workshop --------------------------------- */
+  function findJob(tenant, text, raw) {
+    if (!tenant.jobs || !tenant.jobs.length) return null;
+    var up = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    for (var i = 0; i < tenant.jobs.length; i++) {
+      var j = tenant.jobs[i];
+      if (up.length >= 5 && up.indexOf(j.reg.replace(/[^A-Z0-9]/g, '')) !== -1) return { job: j, by: 'plate' };
+      if (up.indexOf(j.ref.replace(/[^A-Z0-9]/g, '')) !== -1) return { job: j, by: 'reference' };
+      var digits = String(raw).replace(/\D/g, '');
+      if (digits.length >= 7 && j.phone.replace(/\D/g, '').indexOf(digits.slice(-7)) !== -1) return { job: j, by: 'number' };
+      var last = j.customer.split(' ').pop().toLowerCase();
+      var first = j.customer.split(' ')[0].toLowerCase();
+      if (text.indexOf(' ' + last) !== -1 || text.indexOf(' ' + first) !== -1) return { job: j, by: 'name' };
+    }
+    return null;
+  }
+
+  var STATUS_LINE = {
+    'ready': function (j) { return 'Good news — ' + j.vehicle + ' is finished and ready to collect. ' + j.note; },
+    'in-progress': function (j) { return j.vehicle + ' is with us now. ' + j.note; },
+    'waiting-parts': function (j) { return j.vehicle + ' is waiting on a part. ' + j.note; },
+    'awaiting-authority': function (j) { return 'We have looked at ' + j.vehicle + ' and we are waiting on you. ' + j.note; }
+  };
+
+  /* ---- what the voice actually says -------------------------------------- */
+  var SPOKEN_CURRENCY = { USD: 'dollars', GBP: 'pounds', EUR: 'euros', NGN: 'naira', CAD: 'Canadian dollars', AUD: 'Australian dollars', ZAR: 'rand', KES: 'shillings', INR: 'rupees' };
+
+  function speakable(text, currency) {
+    var word = SPOKEN_CURRENCY[currency] || 'dollars';
+    return String(text)
+      .replace(/([$£€₦])([\d,]+(?:\.\d+)?)/g, function (m, sym, n) { return n + ' ' + word; })
+      .replace(/\s*&\s*/g, ' and ')
+      .replace(/\s*·\s*/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   /* ---- session ---------------------------------------------------------- */
   function newSession(tenant, channel, now) {
     var greeting = tenant.agent.greeting && tenant.agent.greeting.trim()
@@ -343,7 +478,8 @@
     return {
       id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       tenantId: tenant.id,
-      channel: channel || 'phone',
+      currency: tenant.currency,
+      channel: channel || 'voice',
       startedAt: (now || new Date()).getTime(),
       turns: [{ who: 'agent', text: lines.join(' '), at: (now || new Date()).getTime() }],
       slots: {},
@@ -369,6 +505,30 @@
 
     session.turns.push({ who: 'caller', text: String(raw).trim(), at: now.getTime() });
 
+    /* 0. is this going badly? two strikes and we stop trying to be clever */
+    session.frustration = session.frustration || 0;
+    if (hasAny(text, FRUSTRATION)) session.frustration++;
+    if (session.frustration >= 2 && !session.escalated) {
+      var rescue = chooseStaff(tenant, session.task || 'general', now);
+      trace.intent = 'human';
+      trace.confidence = 0.95;
+      trace.source = 'Frustration guard';
+      trace.action = 'proactive_transfer';
+      trace.matched = ['repeated dissatisfaction'];
+      session.escalated = true;
+      if (rescue.available) {
+        say.push('I am not getting this right, and I am not going to keep you here. Putting you through to ' + rescue.name + ' now.');
+        actions.push({ type: 'transfer', to: rescue, summary: handoff(tenant, session, 'Agent could not resolve it and the caller was frustrated', session.task || 'general') });
+      } else {
+        say.push('I am not getting this right and there is nobody at the desk this minute. Let me take your number and have ' + rescue.name + ' call you back.');
+        session.pending = 'phone';
+        session.task = 'callback';
+        session.callbackTo = rescue;
+        actions.push({ type: 'escalation', reason: 'Agent could not resolve it; caller frustrated', priority: 'high' });
+      }
+      return finish(session, say, trace, actions, chips, now);
+    }
+
     /* 1. life-safety and time-critical routing always wins */
     var urgentHit = tenant.urgent && tenant.urgent.keywords.length ? hasAny(text, tenant.urgent.keywords) : null;
     if (urgentHit && !session.slots.urgentHandled) {
@@ -386,6 +546,21 @@
         say.push(st.ask + ' your name so I can put it against the slot?');
       }
       return finish(session, say, trace, actions, chips, now);
+    }
+
+    /* 1b. they were asked what it was about after asking for a person.
+       Anything that is not a topic means: just put me through. */
+    if (session.pending === 'human_offer') {
+      session.pending = null;
+      var humanKw = INTENTS.filter(function (x) { return x.id === 'human'; })[0].kw;
+      if (hasAny(text, DENY) || countAny(text, humanKw).n > 0) {
+        trace.intent = 'human';
+        trace.confidence = 0.94;
+        trace.source = 'Hand-off policy';
+        trace.matched = ['insisted'];
+        toHuman(tenant, session, session.task || 'general', 'Caller asked for a person and would not be diverted', say, trace, actions, now);
+        return finish(session, say, trace, actions, chips, now);
+      }
     }
 
     /* 2. a slot we are waiting on, unless the caller changed the subject */
@@ -410,13 +585,7 @@
     if (!top) {
       var faq = retrieveFaq(tenant, text);
       if (faq) return answerFaq(tenant, session, faq, say, trace, actions, chips, now);
-      trace.intent = 'unknown';
-      trace.confidence = 0.2;
-      trace.source = 'Fallback';
-      trace.action = 'clarify';
-      say.push(unknownReply(tenant, session));
-      chips = defaultChips(tenant);
-      return finish(session, say, trace, actions, chips, now);
+      return missed(tenant, session, text, raw, say, trace, actions, now);
     }
 
     trace.intent = top.id;
@@ -431,17 +600,71 @@
 
     switch (top.id) {
       case 'human': {
-        trace.source = 'Escalation rules';
-        trace.action = 'transfer';
+        session.humanAsks = (session.humanAsks || 0) + 1;
+        trace.source = 'Hand-off policy';
+        var topic = session.task || 'general';
+        /* One honest offer to help, then straight through. Never a second
+           deflection — that is what makes people hate these things. */
+        if (session.humanAsks === 1 && session.frustration === 0 && !session.complaintRaised) {
+          var maybe = chooseStaff(tenant, topic, now);
+          trace.action = 'offer_to_help_first';
+          session.pending = 'human_offer';
+          say.push('I can almost certainly sort that out for you right here. What is it about? If it turns out I cannot, I will put you straight through to ' + maybe.name + '.');
+          chips = ['Book an appointment', 'Check on my job', 'I have a complaint'];
+          break;
+        }
+        toHuman(tenant, session, topic, 'Caller asked for a person', say, trace, actions, now, 'Of course.');
+        break;
+      }
+      case 'complaint': {
+        session.complaintRaised = true;
         session.escalated = true;
-        var who = tenant.contact.human || 'a colleague';
-        if (isOpenNow(tenant, now)) {
-          say.push('Of course, I will put you through to ' + who + ' now. One moment.');
-          actions.push({ type: 'transfer', to: who });
+        trace.source = 'Escalation rules';
+        var boss = chooseStaff(tenant, 'complaint', now);
+        say.push('I am sorry, that is not how this should have gone. I am not going to try to settle that myself — ' + boss.name + ' handles these personally.');
+        if (boss.available) {
+          trace.action = 'transfer';
+          say.push('Putting you through now.');
+          actions.push({ type: 'transfer', to: boss, summary: handoff(tenant, session, 'Complaint', 'complaint') });
         } else {
-          say.push('We are closed at the moment, so there is nobody to put you through to. I can take a message and have ' + who + ' call you first thing.');
-          session.pending = 'message';
-          actions.push({ type: 'escalation', reason: 'Asked for a human after hours', priority: 'normal' });
+          trace.action = 'callback';
+          say.push('They are not at the desk this minute, so let me take your number and they will call you back today. What is the best number?');
+          session.pending = 'phone';
+          session.task = 'callback';
+          session.callbackTo = boss;
+          actions.push({ type: 'escalation', reason: 'Complaint raised', priority: 'high' });
+        }
+        break;
+      }
+      case 'status': {
+        trace.source = 'Workshop records';
+        var found = findJob(tenant, text, raw);
+        if (found) {
+          session.job = found.job;
+          trace.action = 'job_lookup';
+          trace.entities.job = found.job.ref;
+          trace.matched = trace.matched.concat([found.by]);
+          say.push((STATUS_LINE[found.job.status] || function (j) { return j.vehicle + ' is with us. ' + j.note; })(found.job));
+          if (found.job.status === 'awaiting-authority') {
+            say.push('Do you want me to give them the go-ahead?');
+            session.pending = 'confirm_authority';
+          } else if (found.job.status === 'ready') {
+            say.push('We are here until ' + closingToday(tenant, now) + ' if you want to come and get it.');
+          }
+        } else if (tenant.jobs && tenant.jobs.length) {
+          trace.action = 'ask_identifier';
+          session.pending = 'lookup';
+          say.push('Let me find it. What is the licence plate, or the name it was booked under?');
+        } else {
+          trace.action = 'check_diary';
+          var mine = bookings.filter(function (b) { return b.tenantId === tenant.id && !b.cancelled && b.at > now.getTime(); });
+          if (mine.length) {
+            var m0 = mine[0], md = new Date(m0.at);
+            say.push('I have you down for ' + m0.serviceName + ' ' + fmtDate(md, now) + ' at ' + fmtTime(md.getHours() * 60 + md.getMinutes()) + '. That is all still going ahead.');
+          } else {
+            say.push('I cannot see anything open under this number. What name would it be under?');
+            session.pending = 'name';
+          }
         }
         break;
       }
@@ -568,12 +791,17 @@
       default: {
         var f2 = retrieveFaq(tenant, text);
         if (f2) return answerFaq(tenant, session, f2, say, trace, actions, chips, now);
-        say.push(unknownReply(tenant, session));
+        return missed(tenant, session, text, raw, say, trace, actions, now);
       }
     }
 
     trace.slots = summariseSlots(session);
     return finish(session, say, trace, actions, chips, now);
+  }
+
+  function closingToday(tenant, now) {
+    var h = dayHours(tenant, now);
+    return h ? fmtTime(toMins(h[1])) : 'we close';
   }
 
   function nextOpenSentence(tenant, now) {
@@ -624,11 +852,37 @@
     return out;
   }
   function unknownReply(tenant, session) {
+    var can = tenant.jobs && tenant.jobs.length
+      ? 'I can book you in, check on a job that is with us, give you prices and opening hours, or take a message.'
+      : 'I can book you in, give you prices and opening hours, or take a message for the team.';
     return pick([
-      'I want to make sure I get that right. Are you after a booking, a price, or something else?',
-      'I did not quite follow. I can book you in, give you prices and hours, or take a message for the team.',
-      'Sorry, say that another way for me. I can help with bookings, prices, hours or a message.'
+      'Sorry, I did not quite catch that. ' + can,
+      'I want to get that right rather than guess. ' + can,
+      'Say that another way for me. ' + can
     ], session);
+  }
+
+  /* Nothing matched. Offer the nearest thing we do know, record the gap so it
+     can be answered next time, and after two misses fetch a person rather than
+     making them ask. */
+  function missed(tenant, session, text, raw, say, trace, actions, now) {
+    var near = retrieveFaq(tenant, text, 1.2);
+    session.misses = (session.misses || 0) + 1;
+    trace.intent = 'unknown';
+    trace.confidence = near ? 0.35 : 0.18;
+    trace.source = near ? 'Fallback · nearest answer' : 'Fallback';
+    trace.action = near ? 'suggest_nearest' : 'clarify';
+    actions.push({ type: 'gap', question: String(raw).trim() });
+
+    if (session.misses >= 2 && !session.escalated) {
+      toHuman(tenant, session, session.task || 'general', 'Question outside the knowledge base', say, trace, actions, now,
+        'That is outside what I can answer, and I would rather not guess.');
+      return finish(session, say, trace, actions, [], now);
+    }
+
+    if (near) say.push('I am not certain I have that one. Did you mean ' + lowerFirst(near.faq.q).replace(/\?$/, '') + '?');
+    else say.push(unknownReply(tenant, session));
+    return finish(session, say, trace, actions, defaultChips(tenant), now);
   }
 
   function answerFaq(tenant, session, hit, say, trace, actions, chips, now) {
@@ -657,7 +911,7 @@
     var ph = extractPhone(raw);
     if (ph) { session.slots.phone = ph; trace.entities.phone = ph; }
     var nm = extractName(raw);
-    if (nm && /my name is|name'?s|this is|i am|i'm|call me/i.test(raw)) { session.slots.name = nm; trace.entities.name = nm; }
+    if (nm && NAME_CUE.test(raw)) { session.slots.name = nm; trace.entities.name = nm; }
   }
 
   function fillSlot(tenant, session, raw, text, now, bookings, trace) {
@@ -703,6 +957,16 @@
       if (ph) { session.slots.phone = ph; trace.entities.phone = ph; session.pending = null; return true; }
       return false;
     }
+    if (p === 'lookup') {
+      var hit = findJob(tenant, text, raw);
+      if (hit) { session.job = hit.job; session.lookupHit = hit; trace.entities.job = hit.job.ref; session.pending = null; return true; }
+      return false;
+    }
+    if (p === 'confirm_authority') {
+      if (hasAny(text, AFFIRM)) { session.authorised = true; session.pending = null; return true; }
+      if (hasAny(text, DENY)) { session.authorised = false; session.pending = null; return true; }
+      return false;
+    }
     if (p === 'message') {
       session.slots.message = String(raw).trim();
       trace.entities.message = session.slots.message.slice(0, 40);
@@ -742,6 +1006,62 @@
   function advanceBooking(tenant, session, say, trace, actions, chips, now, bookings) {
     var s = session.slots;
     trace.source = trace.source || 'Booking flow';
+
+    /* found the job the caller was chasing */
+    if (session.lookupHit) {
+      var j = session.lookupHit.job;
+      session.lookupHit = null;
+      trace.source = 'Workshop records';
+      trace.action = 'job_lookup';
+      say.push((STATUS_LINE[j.status] || function (x) { return x.vehicle + ' is with us. ' + x.note; })(j));
+      if (j.status === 'awaiting-authority') {
+        say.push('Do you want me to give them the go-ahead?');
+        session.pending = 'confirm_authority';
+      } else if (j.status === 'ready') {
+        say.push('We are open until ' + closingToday(tenant, now) + ' if you want to come and collect it.');
+      }
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    /* authorising the work is a real decision, so it is logged like one */
+    if (session.authorised !== undefined && session.authorised !== null) {
+      var authJob = session.job;
+      trace.source = 'Workshop records';
+      if (session.authorised) {
+        trace.action = 'work_authorised';
+        say.push('Authorised. I have put it through as approved on ' + authJob.ref + ' and the workshop will crack on.');
+        actions.push({ type: 'authorise', job: authJob });
+      } else {
+        trace.action = 'work_declined';
+        say.push('Understood, nothing goes ahead. I have marked it as declined and someone will call you to talk through the options.');
+        actions.push({ type: 'escalation', reason: 'Declined the quote on ' + authJob.ref, priority: 'normal' });
+      }
+      session.authorised = null;
+      say.push('Anything else?');
+      return finish(session, say, trace, actions, chips, now);
+    }
+
+    /* a call back, with the context already gathered */
+    if (session.task === 'callback') {
+      trace.source = 'Hand-off policy';
+      if (!s.phone) {
+        trace.action = 'ask_phone';
+        session.pending = 'phone';
+        say.push('What is the best number to reach you on?');
+      } else if (!s.name) {
+        trace.action = 'ask_name';
+        session.pending = 'name';
+        say.push('And who shall I say is calling?');
+      } else {
+        var to = session.callbackTo || chooseStaff(tenant, 'general', now);
+        trace.action = 'callback_booked';
+        actions.push({ type: 'callback', to: to, name: s.name, phone: s.phone, summary: handoff(tenant, session, 'Callback requested') });
+        say.push('Done. ' + to.name + ' will call you back on ' + s.phone + '. I have passed over everything we have covered, so you will not have to start again.');
+        session.task = null;
+        session.slots = {};
+      }
+      return finish(session, say, trace, actions, chips, now);
+    }
 
     if (session.pending === 'message' || (s.message && !s.service)) {
       if (s.message) {
@@ -870,9 +1190,10 @@
       trace.matched = trace.matched.filter(function (m, i, all) { return all.indexOf(m) === i; });
     }
     var text = say.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    var spoken = speakable(text, session.currency);
     session.turns.push({ who: 'agent', text: text, at: now.getTime(), trace: trace });
     session.intent = trace.intent || session.intent;
-    return { text: text, trace: trace, actions: actions, chips: chips || [], ended: !!session.ended };
+    return { text: text, speech: spoken, trace: trace, actions: actions, chips: chips || [], ended: !!session.ended };
   }
 
   root.Agent = {
@@ -891,6 +1212,10 @@
     retrieveFaq: retrieveFaq,
     matchService: matchService,
     classify: classify,
+    chooseStaff: chooseStaff,
+    findJob: findJob,
+    handoff: handoff,
+    speakable: speakable,
     CURRENCY: CURRENCY,
     DAY_FULL: DAY_FULL
   };

@@ -82,6 +82,8 @@
         renderCurrent();
       } else if (current === 'activity') {
         root.Activity.render(U.$('#view-activity'));
+      } else if (current === 'operator') {
+        root.Operator.render(U.$('#view-operator'));
       }
     });
 
@@ -91,6 +93,7 @@
       if (e.key === '1') go('desk');
       if (e.key === '2') go('studio');
       if (e.key === '3') go('activity');
+      if (e.key === '4') go('operator');
     });
 
     renderCurrent();
@@ -104,21 +107,30 @@
     }).join('');
   }
 
-  function go(view) {
-    if (view === current) return;
+  var pendingSection = null, pendingPrefill = null;
+
+  function go(view, section, prefill) {
+    if (section) pendingSection = section;
+    if (prefill) pendingPrefill = prefill;
+    if (view === current) { renderCurrent(); return; }
     if (current === 'desk') root.Desk.leave();
     current = view;
     U.$$('.tab').forEach(function (b) {
       var on = b.getAttribute('data-view') === view;
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    ['desk', 'studio', 'activity'].forEach(function (v) { U.$('#view-' + v).hidden = v !== view; });
+    ['desk', 'studio', 'activity', 'operator'].forEach(function (v) { U.$('#view-' + v).hidden = v !== view; });
+    root.scrollTo({ top: 0, behavior: 'auto' });
     renderCurrent();
   }
 
   function renderCurrent() {
     if (current === 'desk') root.Desk.render(U.$('#view-desk'));
-    else if (current === 'studio') root.Studio.render(U.$('#view-studio'));
+    else if (current === 'studio') {
+      var sec = pendingSection, pre = pendingPrefill;
+      pendingSection = null; pendingPrefill = null;
+      root.Studio.render(U.$('#view-studio'), sec, pre);
+    } else if (current === 'operator') root.Operator.render(U.$('#view-operator'));
     else root.Activity.render(U.$('#view-activity'));
   }
 
@@ -244,6 +256,7 @@
         message: p.urgent.length ? 'That sounds like it cannot wait. I am flagging this now so someone comes back to you straight away.' : ''
       };
       t.contact.human = 'the team';
+      t.staff = [{ id: 'owner', name: 'the team', role: 'Reception', ext: '1', skills: ['general', 'manager', 'complaint', 'booking'], onDuty: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] }];
       t.policies = { payment: 'Card or cash.', cancellation: '24 hours notice, please.' };
       var h = draft.pattern === 'weekdays' ? Seed.weekdays('09:00', '17:00')
         : draft.pattern === 'six'
@@ -256,6 +269,8 @@
       U.toast(t.agent.name + ' is on the desk — say something', 'spark');
     }
   }
+
+  root.App = { go: go };
 
   if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', boot);
   else boot();
