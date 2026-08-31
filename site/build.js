@@ -1,5 +1,6 @@
 /* build.js — inline the site into single files.
-   dist/switchboard.html  a standalone page you can open from disk or host
+   dist/index.html        a standalone page you can open from disk, or point any
+                          static host straight at dist/
    dist/artifact.html     the same page shaped for Claude Artifacts (no wrapper tags)
    Run: node site/build.js */
 var fs = require('fs');
@@ -32,7 +33,8 @@ bundled = put(bundled, '<link rel="stylesheet" href="styles.css">', '<style>\n' 
 bundled = put(bundled, '</body>', '<script>\n' + js + '\n</script>\n</body>');
 
 fs.mkdirSync(OUT, { recursive: true });
-fs.writeFileSync(path.join(OUT, 'switchboard.html'), bundled);
+/* index.html, so dist/ can be pointed at any static host as-is */
+fs.writeFileSync(path.join(OUT, 'index.html'), bundled);
 
 /* The artifact host supplies doctype, html, head and body, so hand it the
    page contents only. */
@@ -41,5 +43,5 @@ var body = bundled.slice(bundled.indexOf('<body>') + 6, bundled.lastIndexOf('</b
 fs.writeFileSync(path.join(OUT, 'artifact.html'), head.trim() + '\n' + body.trim() + '\n');
 
 function kb(p) { return Math.round(fs.statSync(p).size / 1024) + 'kB'; }
-console.log('dist/switchboard.html  ' + kb(path.join(OUT, 'switchboard.html')));
-console.log('dist/artifact.html     ' + kb(path.join(OUT, 'artifact.html')));
+console.log('dist/index.html     ' + kb(path.join(OUT, 'index.html')));
+console.log('dist/artifact.html  ' + kb(path.join(OUT, 'artifact.html')));

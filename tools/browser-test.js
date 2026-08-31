@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const FILE = 'file://' + path.resolve(__dirname, '..', 'dist', 'switchboard.html');
+const FILE = 'file://' + path.resolve(__dirname, '..', 'dist', 'index.html');
 const SHOT_DIR = path.resolve(__dirname, '..', 'dist', 'shots');
 const WANT_SHOTS = process.argv.includes('--shots');
 const FONT_DIR = process.env.FONT_DIR;

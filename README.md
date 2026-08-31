@@ -8,7 +8,7 @@ them through to a named person with a summary of everything said so far.
 It is built to hold **85% of calls without a human**, and it reports honestly on
 whether it is doing that.
 
-Open `dist/switchboard.html` in a browser. No build, no server, no keys.
+Open `dist/index.html` in a browser. No build, no server, no keys.
 
 ## The demo company
 
