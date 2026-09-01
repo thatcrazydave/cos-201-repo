@@ -1,0 +1,47 @@
+# Publishes the built demo (dist/) to GitHub Pages, so anyone with the link can
+# open it — no account, no login. `enablement: true` turns Pages on the first
+# time this runs, so there is no settings step to remember.
+name: Deploy demo to Pages
+
+on:
+  push:
+    branches:
+      - og
+      - claude/site-demo-improvement-sg4jcb
+    paths:
+      - 'dist/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # dist/ is committed, but rebuild so a stale bundle can never ship
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node site/build.js
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
