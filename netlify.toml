@@ -1,0 +1,14 @@
+# The demo is prebuilt — dist/ is a plain static folder with index.html in it,
+# so there is nothing to run here, just something to publish.
+[build]
+  publish = "dist"
+  command = ""
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # the front desk asks for the microphone; without this the browser
+    # refuses the permission inside an embedded frame
+    Permissions-Policy = "microphone=(self)"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
