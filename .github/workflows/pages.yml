@@ -1,15 +1,23 @@
-# Publishes the built demo (dist/) to GitHub Pages, so anyone with the link can
-# open it — no account, no login. `enablement: true` turns Pages on the first
-# time this runs, so there is no settings step to remember.
+# Publishes the built demo (dist/) to GitHub Pages, giving it a public URL
+# anyone can open with no account.
+#
+# ONE-TIME SETUP, and it cannot be automated: GitHub Pages has to be switched on
+# by a person, because a workflow's GITHUB_TOKEN is not allowed to create a
+# Pages site ("Resource not accessible by integration"). Go to
+#   Settings -> Pages -> Build and deployment -> Source: GitHub Actions
+# After that this runs on its own.
+#
+# It deliberately does not run on feature branches: until Pages is switched on
+# there is nothing to deploy to, and a red X on every pull request would be
+# noise rather than a signal.
 name: Deploy demo to Pages
 
 on:
   push:
-    branches:
-      - og
-      - claude/site-demo-improvement-sg4jcb
+    branches: [og]
     paths:
       - 'dist/**'
+      - 'site/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -38,8 +46,6 @@ jobs:
       - run: node site/build.js
 
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

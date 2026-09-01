@@ -156,6 +156,24 @@ clock because they are about elapsed silence. Those drive a stand-in speech
 recogniser, so the rules can be tested exactly: emit words, pause mid-sentence,
 go quiet, and assert what happens.
 
+## Putting it somewhere people can open
+
+The demo is a single static file, so any host will do — but every route needs
+one human action, because this repo's automation is not allowed to grant itself
+hosting permissions.
+
+**GitHub Pages** (free, on this repo, auto-deploys after that):
+Settings → Pages → Build and deployment → Source: **GitHub Actions**. That is
+the whole setup. `.github/workflows/pages.yml` then publishes `dist/` on every
+push to the default branch. The workflow cannot switch Pages on for you — a
+workflow token is refused with *Resource not accessible by integration*.
+
+**Netlify:** `netlify.toml` already points at `dist/`, so from a clone:
+`npx netlify deploy --prod`.
+
+**Vercel:** connect the repo in Vercel's GitHub app, then set the project's
+root directory to `dist`.
+
 ## Notes
 
 - State persists in `localStorage` under `switchboard.v1`, per browser, falling
